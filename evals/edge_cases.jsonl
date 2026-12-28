@@ -1,0 +1,8 @@
+{"id":"dedh","area":"rural","text":"dedh kilo atta, 20 cash baaki udhaar","items":{"atta":"dedh kilo"},"cash":2000,"expect":{"sale":6000,"debt":4000,"stock":{"atta":10500}}}
+{"id":"peti","area":"rural","text":"do peti tel, 2400 cash","items":{"tel":"do peti"},"cash":240000,"expect":{"sale":240000,"debt":0,"stock":{"tel":3}}}
+{"id":"duplicate-name","area":"rural","text":"Ramesh ne 150 cash diye","matches":3,"payment":true,"cash":15000,"stop":"AMBIGUOUS_CUSTOMER"}
+{"id":"split-upi","area":"urban","text":"5 kilo atta, 100 cash, 60 UPI bola, baaki udhaar","items":{"atta":"5 kilo"},"cash":10000,"upi":6000,"expect":{"sale":20000,"debt":10000,"stock":{"atta":7000}}}
+{"id":"cancel","area":"urban","text":"atta aur tel... rehne do","items":{"atta":"paav kilo","tel":"1 piece"},"cancelled":true,"cash":0,"stop":"CANCELLED"}
+{"id":"repayment","area":"urban","text":"Ramesh ne 150 cash diye","payment":true,"cash":15000,"expect":{"sale":0,"debt":-15000,"stock":{}}}
+{"id":"sava-basket","area":"rural","text":"sava kilo atta aur ek bottle tel","items":{"atta":"sava kilo","tel":"ek piece"},"cash":12000,"expect":{"sale":15000,"debt":3000,"stock":{"atta":10750,"tel":26}}}
+{"id":"no-name","area":"urban","text":"paav kilo atta 10 UPI bheje hain","matches":0,"items":{"atta":"paav kilo"},"cash":0,"upi":1000,"stop":"MISSING_CUSTOMER"}
