@@ -1,0 +1,21 @@
+# Prototype-First Execution Plan (Gate-Driven, Zero Timelines)
+
+Rule: Execute stage-by-stage as fast as verification passes. Never advance to `P(n+1)` until `P(n)` passes its Exit Gate. Requirements inside any stage may mutate via `docs/RESEARCH_LOOP.md`.
+
+## Core Local Schema (Build in P0)
+- `customers` (`id`, `name`, `aliases`, `landmark`, `phone`, `udhaar_paise`, `next_due_date`)
+- `suppliers` (`id`, `name`, `phone`, `balance_paise`)
+- `products` (`id`, `name`, `aliases`, `base_unit`, `pack_size`, `stock_qty`, `avg_cost_paise`, `default_sell_paise`, `reorder_threshold`)
+- `transactions` (`id`, `type` [`SALE`|`PAYMENT`|`PURCHASE`|`SUPPLIER_PAY`|`ADJUSTMENT`], `party_id`, `total_paise`, `cash_paise`, `upi_paise`, `udhaar_paise`, `upi_status` [`NA`|`PENDING`|`VERIFIED`], `staff_id`, `created_at`)
+- `transaction_items` (`id`, `tx_id`, `product_id`, `qty`, `unit_price_paise`, `cost_snapshot_paise`)
+- `audit_logs` (`id`, `tx_id`, `actor_role`, `old_json`, `new_json`, `approved_by_owner`, `timestamp`)
+
+## Prototype Stages
+
+| Stage | Scope (Build Only This) | Agent Research Focus | Hard Exit Gate (Pass/Fail) |
+| :--- | :--- | :--- | :--- |
+| **P0: Accounting Brain** | Pure Kotlin/JVM + Room/SQLCipher module (no UI/audio). Multi-item bills, 3-way split (Cash/UPI/Udhaar), supplier khata + pack conversion (`2 peti × 12`), weighted-avg gross profit, sales-velocity reorder calc, owner-approved edit + `audit_logs`, Tier-1 Hinglish parser, Undo stack. | Hinglish multi-item clause splitting, local unit grammar (`paav/sava/dedh/peti/bori/patta`), phonetic Hindi-Romanized name matching (*"Kaun se Ramesh?"*). | 100% deterministic math tests pass; 0 double-counted vasooli; ≥95% Tier-1 F1 on `evals/edge_cases.jsonl`. |
+| **P1: Offline Counter MVP** | 1-screen `Shop Mode` APK (`FREE` tier). `sherpa-onnx` KWS (`"Hello Munim"`) + Silero VAD + `IndicConformer`/`hi-hinglish-swift` int8 + offline Hindi TTS. RAM-only audio ring buffer (0 disk writes). Fast onboarding wizard to seed 20 common items + local aliases. | `sherpa-onnx` int8 latency on 4 GB phones, Android `AcousticEchoCanceler` + `NoiseSuppressor` tuning, ForegroundService battery/thermal optimization. | <1.5s E2E offline latency on 4 GB phone; hands-free sale, udhaar, payment & stock check succeed in **Airplane Mode**; 0 audio files written to disk. |
+| **P2: Noise & Trust Hardening** | Tier-2 `LiteRT-LM` fallback (RAM-tiered: `Qwen3-0.6B` / `Gemma 4 E2B`), live `"500 nahi, 50 the"` correction flow with readback + Owner PIN, UPI `"PENDING"` reconciliation (`NotificationListenerService`), `"Aaj kitna kamaya?"` breakdown + gross profit report, velocity-based *khareedari* list, Discreet/Whisper mode. | Noisy-counter ASR robustness (70 dB fan/traffic), constrained JSON decoding in `LiteRT-LM`, UPI merchant notification payload parsing without spoofing. | ≥95/100 commands accurate on first try in noisy counter tests; **0 unconfirmed or wrong math saves**; matches paper bahi 100%. |
+| **P3: Pro & Business Paid Engine** | `EntitlementManager` + trial gating. **Pro (₹99):** encrypted cloud backup/restore (phone-swap safe), profit reports, WhatsApp udhaar & due-date reminders. **Business (₹199):** 3-phone delta sync, staff RBAC accounts, owner edit history view. | Sub-₹11/paid shop/mo sync architecture (delta payloads + offline conflict resolution), WhatsApp deep-link formatting, Play Billing / UPI autopay fee optimization. | Full device restore passes with 0 lost paise; 3-phone sync resolves offline conflicts cleanly; measured cloud+sync cost ≤ ₹11/paid shop/mo. |
+| **P4: Scale & Verticals** | On-demand regional language packs (Marathi, Gujarati, Tamil, Telugu, Bengali), supplier *parchi* photo OCR (on-device vision), vertical presets (Dairy, Sabzi, Medical, Hardware). | Smallest accurate on-device VLM for handwritten Indian bills, speaker verification for owner-only actions, Cloudflare R2 zero-egress pack delivery. | Regional pack download <200 MB; ₹0 server egress; zero regression on P0–P3 gates. |
