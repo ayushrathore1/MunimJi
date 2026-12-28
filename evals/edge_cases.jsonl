@@ -6,3 +6,9 @@
 {"id":"repayment","area":"urban","text":"Ramesh ne 150 cash diye","payment":true,"cash":15000,"expect":{"sale":0,"debt":-15000,"stock":{}}}
 {"id":"sava-basket","area":"rural","text":"sava kilo atta aur ek bottle tel","items":{"atta":"sava kilo","tel":"ek piece"},"cash":12000,"expect":{"sale":15000,"debt":3000,"stock":{"atta":10750,"tel":26}}}
 {"id":"no-name","area":"urban","text":"paav kilo atta 10 UPI bheje hain","matches":0,"items":{"atta":"paav kilo"},"cash":0,"upi":1000,"stop":"MISSING_CUSTOMER"}
+{"suite":"posting","id":"cancel-before-haan","area":"rural","text":"Ramesh ko 5 kilo atta... nahi, ruk jao","actions":["sale","cancel","confirm"],"expected":["NO_DRAFT"],"rows":0,"stock":12000,"due":30000,"sales":0,"cash":0}
+{"suite":"posting","id":"expired-draft","area":"rural","text":"Haan likh do (kaafi der baad)","actions":["sale","expire","confirm"],"expected":["EXPIRED"],"rows":0,"stock":12000,"due":30000,"sales":0,"cash":0}
+{"suite":"posting","id":"double-haan","area":"rural","text":"Haan haan, likh do","actions":["sale","confirm","confirm","reopen","confirm"],"expected":["SAVED","ALREADY_SAVED","ALREADY_SAVED"],"rows":1,"stock":7000,"due":40000,"sales":20000,"cash":10000}
+{"suite":"posting","id":"other-counter","area":"urban","text":"Doosre counter par bhi atta bik gaya","actions":["sale","otherSale","confirm"],"expected":["STALE"],"rows":1,"stock":7000,"due":30000,"sales":20000,"cash":20000}
+{"suite":"posting","id":"payment-retry","area":"urban","text":"150 vasooli ki, pehle hi boli thi","actions":["sale","confirm","payment","confirm","reopen","confirm"],"expected":["SAVED","SAVED","ALREADY_SAVED"],"rows":2,"stock":7000,"due":25000,"sales":20000,"cash":25000}
+{"suite":"posting","id":"interrupted-write","area":"urban","text":"Bill likhte waqt storage error","actions":["sale","interrupt","reopen"],"expected":["ROLLED_BACK"],"rows":0,"stock":12000,"due":30000,"sales":0,"cash":0}
