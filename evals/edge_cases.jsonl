@@ -18,3 +18,9 @@
 {"suite":"stock","id":"retry-delivery","area":"urban","text":"Wahi delivery hai, dobara haan bola","stock":22000,"due":20000,"entries":1}
 {"suite":"stock","id":"weighted-margin","area":"urban","text":"12 kg at 20, 12 kg at 30, phir 4 kg at 40 beche","stock":20000,"due":36000,"profit":6000,"entries":2}
 {"suite":"stock","id":"rearm","area":"urban","text":"5 kg pe batao, refill ke baad phir se yaad dilana","stock":5000,"due":30000,"alerts":2,"entries":4}
+{"suite":"web","area":"rural","id":"web-dedh","text":"Ramesh ko dedh kilo atta","view":"sale","label":"1.5 kg","writes":0}
+{"suite":"web","area":"rural","id":"web-peti","text":"Do peti tel aaya","view":"purchase","label":"24 bottles","writes":0}
+{"suite":"web","area":"rural","id":"web-duplicate","text":"Ramesh ka kitna baaki hai?","view":"choose","label":"Ramesh Kumar","writes":0}
+{"suite":"web","area":"urban","id":"web-cancel","text":"Nahi, rehne do","view":"cancel","label":"Cancelled","writes":0}
+{"suite":"web","area":"urban","id":"web-upi","text":"100 cash, 60 UPI bola, baaki udhaar","view":"sale","label":"UPI pending","writes":0}
+{"suite":"web","area":"urban","id":"web-repay","text":"Ramesh Kumar ne 150 cash diye","view":"repayment","label":"₹250","writes":0}
