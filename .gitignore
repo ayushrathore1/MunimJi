@@ -1,0 +1,33 @@
+# Local tools and generated files
+.idea/
+.vscode/
+.gradle/
+.kotlin/
+.dart_tool/
+**/build/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Machine settings, credentials and release signing
+local.properties
+.env
+.env.*
+!.env.example
+key.properties
+*.jks
+*.keystore
+*.p12
+*.pem
+google-services.json
+
+# Installers and private shop data
+*.apk
+*.aab
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite-*
+recordings/
+private-data/
