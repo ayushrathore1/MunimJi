@@ -13,7 +13,7 @@ private val quarters =
     )
 
 /** Only the quantity slot is parsed here. Unknown or incompatible units require clarification. */
-internal fun baseQuantity(
+fun baseQuantity(
     phrase: String,
     item: Product,
 ): Long? {

@@ -20,4 +20,5 @@ ksp {
 
 tasks.processTestResources {
     from(rootProject.file("evals/edge_cases.jsonl"))
+    from("schemas") { include("**/1.json") }
 }

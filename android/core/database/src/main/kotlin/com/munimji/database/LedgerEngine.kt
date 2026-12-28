@@ -37,8 +37,14 @@ sealed interface Readback {
         val draft: Draft,
     ) : Readback
 
+    data class StockReady(
+        val confirmation: Confirmation,
+        val draft: StockDraft,
+    ) : Readback
+
     data class Clarify(
         val reason: Stop,
+        val productId: String? = null,
     ) : Readback
 }
 
@@ -61,7 +67,7 @@ class LedgerEngine internal constructor(
 
     suspend fun readBack(
         request: Request,
-        customerMatches: List<String>,
+        customerMatches: List<String> = emptyList(),
     ): Readback =
         mutex.withLock {
             active = null
@@ -70,12 +76,17 @@ class LedgerEngine internal constructor(
             val frozen =
                 when (request) {
                     is Request.Sale -> request.copy(items = request.items.toList())
-                    is Request.Repayment -> request
+                    is StockRequest.Purchase -> request.copy(deliveries = request.deliveries.toList())
+                    is Request.Repayment, is StockRequest.Pay, is StockRequest.Configure -> request
                 }
             val readback = dao.quote(frozen, id)
-            if (readback is Readback.Ready) {
-                active = Pending(readback.confirmation, frozen, id, elapsedNanos())
-            }
+            val token =
+                when (readback) {
+                    is Readback.Ready -> readback.confirmation
+                    is Readback.StockReady -> readback.confirmation
+                    is Readback.Clarify -> return@withLock readback
+                }
+            active = Pending(token, frozen, id, elapsedNanos())
             readback
         }
 
@@ -121,12 +132,18 @@ internal fun fingerprint(
             out.writeUTF(product.id)
             out.writeLong(product.revision)
             out.writeLong(product.stock)
+            out.writeLong(product.valuePaise ?: -1L)
+            out.writeLong(product.threshold ?: -1L)
             out.writeUTF(line.basis.name)
             out.writeLong(line.quantityBase)
             out.writeLong(line.pricePaise)
             out.writeLong(line.totalPaise)
         }
     }
+    return digestOf(bytes)
+}
+
+internal fun digestOf(bytes: ByteArrayOutputStream): String {
     val digest = MessageDigest.getInstance("SHA-256").digest(bytes.toByteArray())
     return digest.joinToString("") { (it.toInt() and 255).toString(16).padStart(2, '0') }
 }

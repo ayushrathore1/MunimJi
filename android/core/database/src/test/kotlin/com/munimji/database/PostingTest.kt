@@ -44,7 +44,9 @@ abstract class ShopFixture {
                 writer.immediateTransaction {
                     execSQL("INSERT INTO customers (id,balancePaise,pendingUpiPaise,revision) VALUES ('r1',30000,0,0)")
                     execSQL("INSERT INTO customer_ledger_entries VALUES ('opening','r1','OPENING',30000)")
-                    execSQL("INSERT INTO products VALUES ('atta','KILO',12000,4000,NULL,0),('tel','PIECE',27,10000,12,0)")
+                    execSQL(
+                        "INSERT INTO products VALUES ('atta','KILO',12000,4000,NULL,0,24000,5000),('tel','PIECE',27,10000,12,0,216000,3)",
+                    )
                     execSQL("INSERT INTO stock_movements VALUES ('opening','atta',12000),('opening','tel',27)")
                 }
             }
@@ -56,6 +58,12 @@ abstract class ShopFixture {
     protected fun reopen() {
         close()
         open()
+    }
+
+    protected suspend fun post(request: StockRequest): Confirmation {
+        val ready = counter.readBack(request) as Readback.StockReady
+        assertEquals(Result.SAVED, counter.confirm(ready.confirmation))
+        return ready.confirmation
     }
 
     protected suspend fun draft(

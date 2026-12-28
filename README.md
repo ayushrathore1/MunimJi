@@ -4,7 +4,7 @@
 
 MunimJi is a planned offline voice assistant for kirana shops. A shopkeeper will be able to speak in Hindi or Hinglish, hear what will change, and confirm a sale, a credit entry (*udhaar*) or a repayment (*vasooli*).
 
-**Project status** · P0 in progress. The [Kotlin/JVM ledger](android/core/ledger/src/main/kotlin/com/munimji/ledger) previews a bill or a cash repayment. The [Room prototype](android/core/database) saves confirmed transactions to a local database in tests. There is no Android UI, microphone or APK yet.
+**Project status** · P0 in progress. The [Kotlin/JVM ledger](android/core/ledger/src/main/kotlin/com/munimji/ledger) previews a bill or a cash repayment. The [Room prototype](android/core/database) saves confirmed sales, repayments, supplier purchases and stock settings in a local test database. It tracks supplier dues, gross profit and low stock. There is no Android UI, microphone or APK yet.
 
 **Start here:** [Product blueprint](docs/PRODUCT_REQUIREMENTS.md) · [Development roadmap](docs/ROADMAP.md) · [Prototype plan](docs/PROTOTYPE_PLAN.md) · [Contributing](CONTRIBUTING.md)
 
@@ -68,6 +68,26 @@ Open a prepared shop file with `KhataStore(path, driver)`. Use `store.counter()`
 Run just the [database scenarios](android/core/database/src/test/kotlin/com/munimji/database/PostingTest.kt) with `./gradlew :android:core:database:test`, or `.\gradlew.bat :android:core:database:test` in PowerShell.
 
 **Test data only.** The JVM test fixture creates a temporary, unencrypted SQLite file with invented opening balances. The Android SQLCipher driver, key storage and real onboarding are still pending. Never enter real shop data into the fixture.
+
+### Supplier purchases, opening costs and alerts
+
+Room upgrades v1 shop files to v2 in place. If an item has stock but no cost, a sale or purchase containing it returns `OPENING_COST_REQUIRED` with the product ID. Other items remain usable. Ask the shopkeeper for the **purchase cost** per kg, litre or piece. Never assume the selling price.
+
+For example, start with 12 kg of atta at an unknown cost and a selling price of ₹40/kg. Pass each request below to `counter.readBack` separately. For a `Readback.StockReady` result, show `result.draft` and call `counter.confirm(result.confirmation)` only after approval. Request a fresh sale or delivery after confirming the opening cost.
+
+| Request | Result after confirmation |
+| --- | --- |
+| `StockRequest.Configure("atta", openingRatePaise = 2000, threshold = 5000)` | The existing 12 kg cost ₹240 in total. The alert level is 5 kg. |
+| `StockRequest.Purchase("s", listOf(Delivery("atta", "12 kg", 3000)), paidPaise = 0, newSupplierName = "Shyam")` | 24 kg cost ₹600, averaging ₹25/kg. Shyam is owed ₹360. |
+| Sell 4 kg for ₹160 | 20 kg remain. The sale cost ₹100 and earned ₹60 gross profit. |
+| `StockRequest.Pay("s", 10000)` | Shyam is owed ₹260. Sales and customer balances stay unchanged. |
+
+- Include the supplier name only on the first purchase. Supply one delivery per product and a `Listing` for each new product. A peti needs a known piece count and a rate per piece. Read `supplierDuePaise` and `supplierHistory` for outstanding amounts and payments.
+- **Free** includes stock and supplier records. `lowStock()` lists items at or below their threshold. After a sale returns `SAVED`, read `alertsFor(confirmation.id)` for new crossings. Stock must rise above the threshold before another sale can trigger an alert. These records are ready for a future Android notification screen.
+- **Pro and Business** add reports through the prototype `EntitlementManager`. `grossProfitPaise(startInclusive, endExclusive)` uses sale-time costs and epoch milliseconds. It returns `null` if any sale in the interval lacks historical cost. Opening rates never rewrite old sales.
+- `restockSuggestions(endExclusive, coverDays = 3)` uses the previous seven days of sales. It rounds the projected demand up to a whole base unit, takes the higher of that demand and the threshold, then subtracts current stock. It only suggests positive quantities.
+
+See the [inventory scenarios](android/core/database/src/test/kotlin/com/munimji/database/InventoryScenariosTest.kt) and [v1 migration test](android/core/database/src/test/kotlin/com/munimji/database/MigrationTest.kt).
 
 ### What the preview does
 

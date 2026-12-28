@@ -9,3 +9,9 @@
 **Choice** · Keep one draft in memory per counter. Bind its ID to a readback hash, check it against current data and post all rows in one [Room transaction](https://developer.android.com/reference/kotlin/androidx/room/Transaction). Keep confirmed IDs on disk.
 **Alternatives** · An in-memory journal loses retry history on restart. Persisting unapproved drafts adds recovery work and risks replaying obsolete orders.
 **Revisit** · Before device use, integrate SQLCipher and key management, test power loss and measure the 30-second draft timeout with shopkeepers. The plain SQLite driver is test-only.
+
+# 003 · Confirm the cost of existing stock
+**Date** · 2026-12-28
+**Choice** · Use a [Room migration](https://developer.android.com/training/data-storage/room/migrating-db-versions) from v1 to v2. Require a confirmed opening rate before buying or selling an item with unpriced stock. Track total cost in paise and allocate it proportionally at sale time. Keep supplier payments in their own journal.
+**Alternatives** · Allowing sales while costs remain unknown leaves gaps in future profit reports. Guessing from the selling price distorts margins. Historical sales with missing costs remain unpriced.
+**Revisit** · Review the seven-day demand window and three-day cover with shopkeepers. Measure report cost on large shops and test the upgrade on an encrypted Android database before rollout.

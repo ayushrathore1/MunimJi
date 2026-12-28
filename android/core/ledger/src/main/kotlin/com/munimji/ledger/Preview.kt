@@ -1,7 +1,5 @@
 package com.munimji.ledger
 
-import java.math.BigInteger
-
 enum class UnitBasis(
     val baseUnits: Long,
 ) {
@@ -54,6 +52,10 @@ enum class Stop : Preview {
     REVIEW_ADVANCE,
     CHECK_STOCK,
     AMOUNT_TOO_LARGE,
+    OPENING_COST_REQUIRED,
+    CHECK_COST,
+    CHECK_SUPPLIER,
+    CHECK_THRESHOLD,
 }
 
 data class QuotedLine(
@@ -129,7 +131,7 @@ private fun sale(
         val available = remaining[item.id] ?: item.stock
         if (units > available) return Stop.CHECK_STOCK
         remaining[item.id] = available - units
-        val line = lineTotal(units, item)
+        val line = proportional(item.pricePaise, units, item.basis.baseUnits)
         if (line == 0L) return Stop.CHECK_PAYMENT
         quoted += QuotedLine(item.id, units, item.basis, item.pricePaise, line)
         bill = Math.addExact(bill, line)
@@ -147,20 +149,4 @@ private fun sale(
         remaining.toMap(),
         quoted.toList(),
     )
-}
-
-// Round each positive line half-up to one paisa. Intermediate products may exceed Long.
-private fun lineTotal(
-    units: Long,
-    item: Product,
-): Long {
-    val basis = item.basis.baseUnits
-    val numerator = BigInteger.valueOf(units) * BigInteger.valueOf(item.pricePaise)
-    val rounded = (numerator + BigInteger.valueOf(basis / 2)) / BigInteger.valueOf(basis)
-    requireFitsLong(rounded)
-    return rounded.toLong()
-}
-
-private fun requireFitsLong(value: BigInteger) {
-    if (value.bitLength() > 63) throw ArithmeticException("Amount out of range")
 }

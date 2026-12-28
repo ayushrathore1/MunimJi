@@ -1,5 +1,6 @@
 package com.munimji.database
 
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.Entity
 import androidx.room.PrimaryKey
@@ -22,6 +23,8 @@ internal data class Item(
     val pricePaise: Long,
     val packSize: Long? = null,
     val revision: Long = 0,
+    val valuePaise: Long? = null,
+    val threshold: Long? = null,
 )
 
 @Entity(tableName = "transactions")
@@ -46,6 +49,7 @@ internal data class SaleLine(
     val basis: UnitBasis,
     val unitPricePaise: Long,
     val totalPaise: Long,
+    val costPaise: Long? = null,
 )
 
 // Opening balances are journal entries too, so the materialized state can be checked.
@@ -64,9 +68,55 @@ internal data class Movement(
     val delta: Long,
 )
 
+@Entity(tableName = "suppliers")
+internal data class Supplier(
+    @PrimaryKey val id: String,
+    val name: String,
+    val duePaise: Long,
+    val revision: Long,
+)
+
+@Entity(tableName = "supplier_entries")
+data class SupplierEntry(
+    @PrimaryKey val txId: String,
+    val supplierId: String,
+    val billPaise: Long,
+    val paidPaise: Long,
+    val dueAfterPaise: Long,
+    val revision: Long,
+)
+
+@Entity(tableName = "stock_settings")
+internal data class StockSetting(
+    @PrimaryKey val txId: String,
+    val productId: String,
+    val openingRatePaise: Long?,
+    val threshold: Long?,
+)
+
+@Entity(tableName = "low_stock_alerts", primaryKeys = ["txId", "productId"])
+data class LowStockAlert(
+    val txId: String,
+    val productId: String,
+    val remaining: Long,
+    val threshold: Long,
+)
+
 @Database(
-    entities = [Account::class, Item::class, Receipt::class, SaleLine::class, AccountEntry::class, Movement::class],
-    version = 1,
+    entities = [
+        Account::class,
+        Item::class,
+        Receipt::class,
+        SaleLine::class,
+        AccountEntry::class,
+        Movement::class,
+        Supplier::class,
+        SupplierEntry::class,
+        StockSetting::class,
+        LowStockAlert::class,
+    ],
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
     exportSchema = true,
 )
 internal abstract class KhataDatabase : RoomDatabase() {
