@@ -56,6 +56,14 @@ enum class Stop : Preview {
     AMOUNT_TOO_LARGE,
 }
 
+data class QuotedLine(
+    val productId: String,
+    val quantityBase: Long,
+    val basis: UnitBasis,
+    val pricePaise: Long,
+    val totalPaise: Long,
+)
+
 /** A proposed readback. No operation here can post a transaction. */
 data class Draft(
     val customerId: String?,
@@ -65,6 +73,7 @@ data class Draft(
     val balanceChangePaise: Long,
     val balanceAfterPaise: Long?,
     val stockAfter: Map<String, Long>,
+    val items: List<QuotedLine> = emptyList(),
 ) : Preview {
     // A pending claim is included in the balance but is separate from ordinary new credit.
     val newCreditPaise: Long get() = if (salesPaise == 0L) 0L else balanceChangePaise - pendingUpiPaise
@@ -110,6 +119,7 @@ private fun sale(
     if (cash < 0 || pending < 0) return Stop.CHECK_PAYMENT
     val products = mutableMapOf<String, Product>()
     val remaining = mutableMapOf<String, Long>()
+    val quoted = mutableListOf<QuotedLine>()
     var bill = 0L
     for ((item, phrase) in lines) {
         if (item.id.isBlank() || item.pricePaise <= 0) return Stop.CHECK_PRODUCT
@@ -121,6 +131,7 @@ private fun sale(
         remaining[item.id] = available - units
         val line = lineTotal(units, item)
         if (line == 0L) return Stop.CHECK_PAYMENT
+        quoted += QuotedLine(item.id, units, item.basis, item.pricePaise, line)
         bill = Math.addExact(bill, line)
     }
     if (cash > bill || pending > bill - cash) return Stop.CHECK_PAYMENT
@@ -134,6 +145,7 @@ private fun sale(
         outstanding,
         customer?.let { Math.addExact(it.balancePaise, outstanding) },
         remaining.toMap(),
+        quoted.toList(),
     )
 }
 

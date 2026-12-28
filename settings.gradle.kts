@@ -6,9 +6,10 @@ pluginManagement {
 
 dependencyResolutionManagement {
     repositories {
+        google { content { includeGroupByRegex("androidx[.].*") } }
         mavenCentral()
     }
 }
 
 rootProject.name = "MunimJi"
-include(":android:core:ledger")
+include(":android:core:ledger", ":android:core:database")

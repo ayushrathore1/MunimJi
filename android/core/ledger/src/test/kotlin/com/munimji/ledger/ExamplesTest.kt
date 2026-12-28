@@ -23,8 +23,9 @@ class ExamplesTest(
                 .bufferedReader(Charsets.UTF_8)
                 .useLines { lines ->
                     lines
-                        .map { line ->
-                            val row = JSONObject(line)
+                        .map(::JSONObject)
+                        .filter { it.optString("suite", "preview") == "preview" }
+                        .map { row ->
                             arrayOf<Any>(row.getString("id"), row)
                         }.toList()
                 }

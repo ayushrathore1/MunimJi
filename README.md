@@ -4,7 +4,7 @@
 
 MunimJi is a planned offline voice assistant for kirana shops. A shopkeeper will be able to speak in Hindi or Hinglish, hear what will change, and confirm a sale, a credit entry (*udhaar*) or a repayment (*vasooli*).
 
-**Project status** · P0 in progress. The [Kotlin/JVM ledger](android/core/ledger/src/main/kotlin/com/munimji/ledger) previews a bill or a cash repayment. No database, microphone, UI or APK yet.
+**Project status** · P0 in progress. The [Kotlin/JVM ledger](android/core/ledger/src/main/kotlin/com/munimji/ledger) previews a bill or a cash repayment. The [Room prototype](android/core/database) saves confirmed transactions to a local database in tests. There is no Android UI, microphone or APK yet.
 
 **Start here:** [Product blueprint](docs/PRODUCT_REQUIREMENTS.md) · [Development roadmap](docs/ROADMAP.md) · [Prototype plan](docs/PROTOTYPE_PLAN.md) · [Contributing](CONTRIBUTING.md)
 
@@ -54,7 +54,20 @@ Install a JDK (tested with Java 21) and run these commands from the repository r
 ./gradlew assembleDebug testDebugUnitTest ktlintCheck
 ```
 
-During this JVM-only stage, `assembleDebug` builds a library JAR and `testDebugUnitTest` runs JUnit. Open `android/core/ledger/build/reports/tests/test/index.html` for results. After the first successful run, add `--offline` to repeat the checks without downloading dependencies.
+During this JVM-only stage, `assembleDebug` builds the ledger and database JARs and `testDebugUnitTest` runs JUnit. Each module writes its results to `build/reports/tests/test/index.html` inside the module directory. After the first successful run, add `--offline` to repeat the checks without downloading dependencies.
+
+### How a confirmation works
+
+Open a prepared shop file with `KhataStore(path, driver)`. Use `store.counter()` for each session. Read saved values with `balancePaise` and `stockBaseUnits`, and close the store when finished.
+
+1. Pass product IDs, quantity phrases, cash, any UPI claim and matching customer IDs to `LedgerEngine.readBack`. The engine looks up prices and balances. It returns a clarification or a draft with a confirmation token.
+2. Show the draft to the operator. Call `confirm` with that token only after explicit approval. A second readback replaces the first. Cancellation, a restart before approval or a 30-second timeout invalidates a draft.
+3. Room recalculates the bill inside a transaction. If the stock, price or balance has changed, the caller must request a fresh readback. A valid confirmation writes the receipt, item prices, stock movements and customer ledger entries together.
+4. Retrying a saved token returns `ALREADY_SAVED`, including after closing and reopening the database. A fresh token permits a genuine repeat sale. UPI claims remain pending and cannot be silently cleared by a cash repayment.
+
+Run just the [database scenarios](android/core/database/src/test/kotlin/com/munimji/database/PostingTest.kt) with `./gradlew :android:core:database:test`, or `.\gradlew.bat :android:core:database:test` in PowerShell.
+
+**Test data only.** The JVM test fixture creates a temporary, unencrypted SQLite file with invented opening balances. The Android SQLCipher driver, key storage and real onboarding are still pending. Never enter real shop data into the fixture.
 
 ### What the preview does
 
@@ -62,6 +75,6 @@ During this JVM-only stage, `assembleDebug` builds a library JAR and `testDebugU
 - Prices are paise per kg, litre or piece. Stock is in grams, millilitres or pieces. A product sold by peti must have a known pack size. Each line rounds half-up to the nearest paisa.
 - A ₹200 bill with ₹100 cash and a ₹60 UPI claim leaves ₹100 outstanding. The draft separates ₹60 pending from ₹40 new credit. A spoken payment claim never verifies a transfer.
 - Existing customer advances and excess payments need a separate decision. The preview stops for review in both cases.
-- The [evaluation examples](evals/edge_cases.jsonl) pair fictional utterances with structured inputs. Only the quantity phrase is parsed. These tests measure draft behaviour, not speech recognition or full intent F1.
+- The [evaluation examples](evals/edge_cases.jsonl) pair fictional utterances with structured inputs. Only the quantity phrase is parsed. The preview suite checks calculations. The posting suite runs action sequences against Room and compares the journal with the closing balances. Full-command recognition is still pending.
 
 Follow the [prototype gates](docs/PROTOTYPE_PLAN.md) for implementation order. The [device and speech check](docs/ROADMAP.md#1-device-and-speech-check) remains a separate research task.

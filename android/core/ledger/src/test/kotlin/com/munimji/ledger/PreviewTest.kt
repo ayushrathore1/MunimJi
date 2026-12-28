@@ -10,7 +10,19 @@ class PreviewTest {
     @Test
     fun counterExample() {
         val first = preview(sale, customers) as Draft
-        assertEquals(Draft("r1", 20_000, 10_000, 0, 10_000, 40_000, mapOf("atta" to 7_000L)), first)
+        assertEquals(
+            Draft(
+                "r1",
+                20_000,
+                10_000,
+                0,
+                10_000,
+                40_000,
+                mapOf("atta" to 7_000L),
+                listOf(QuotedLine("atta", 5_000, UnitBasis.KILO, 4_000, 20_000)),
+            ),
+            first,
+        )
         val updated = ramesh.copy(balancePaise = checkNotNull(first.balanceAfterPaise))
         val second = preview(Command.Repayment(15_000), listOf(updated)) as Draft
         assertEquals(25_000L, second.balanceAfterPaise)
