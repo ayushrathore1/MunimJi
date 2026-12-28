@@ -10,6 +10,31 @@ MunimJi is a planned offline voice assistant for kirana shops. A shopkeeper will
 
 **Planning library:** [GTM and unit economics](docs/GTM_AND_ECONOMICS.md) · [Research loop](docs/RESEARCH_LOOP.md) · [Skills and external resources](docs/SKILLS.md) · [Agent guide](AGENTS.md)
 
+## Web UI preview for AWS Amplify Hosting
+
+The [web preview](web/) is a separate, read-only walkthrough of a fictional shop. Try **Ask MunimJi** and choose a phrase, or use **New entry** to review a sample bill. Switch between Hindi and English, search the demo accounts, open a supplier receipt or inspect low stock and sample reports. Dates, chart trends and totals are illustrative fixtures. The transaction list is a selection of examples.
+
+The preview never requests the microphone, posts transactions, verifies payments or opens the Android database. Refreshing resets the preview controls. All fonts, icons and illustrations ship with the build. The application does not need an API key or runtime server.
+
+### Build and test locally
+
+Run from the repository root with Node.js 22 or 24 and npm.
+
+```sh
+npm --prefix web ci
+npm --prefix web test
+npm --prefix web run build
+python -m http.server 4173 --directory web/build --bind 127.0.0.1
+```
+
+Open [the local preview](http://127.0.0.1:4173). The optional [browser checks](web/test/browser.py) use Python with Playwright and Chromium. After building, run `python web/test/browser.py` with Playwright's Chromium installed, or supply its executable path through `CHROMIUM_PATH`.
+
+### Amplify Hosting
+
+- **Git deployment** — Connect this repository and select `proto/web-amplify-preview`. Build from the repository root. The [build specification](amplify.yml) installs the locked dependencies, runs the sample tests and publishes only `web/build`.
+- **Manual deployment** — Zip the contents of `web/build` with `index.html` at the archive root. Follow the [AWS Amplify Hosting manual deployment guide](https://docs.aws.amazon.com/amplify/hosting/userguide/manual-deploys.html).
+- Hash routes such as `/#inventory` work without a custom redirect rule. Keep the preview free of customer details, secrets and private shop data.
+
 ## One sale at the counter
 
 Suppose Ramesh already owes ₹300 and the shop has 12 kg of atta.
