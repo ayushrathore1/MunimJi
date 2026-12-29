@@ -188,8 +188,41 @@ with sync_playwright() as playwright:
         expect(page.locator('html')).to_have_attribute('lang','en')
         assert page.evaluate("!window.micRequested && !localStorage.length && !sessionStorage.length")
         assert all(m == 'GET' and u.startswith(base) for m,u in requests), requests
+        assert not any('/voice/' in u for m,u in requests)
         assert not errors, errors
         print('PASS: sample flows, route widths, language, local requests only', width)
         page.close()
+    # Exercise the real model loader, then stub only the mic permission boundary.
+    page = browser.new_page(viewport=dict(width=320, height=780))
+    page.add_init_script("""window.calls = 0;
+        navigator.mediaDevices.getUserMedia = async () => {
+            ++window.calls;
+            if (window.calls === 1) throw new DOMException("Denied", "NotAllowedError");
+            return new Promise(resolve => window.grant = () => {
+                const stream = new AudioContext().createMediaStreamDestination().stream;
+                window.track = stream.getAudioTracks()[0];
+                resolve(stream);
+            });
+        };
+    """)
+    page.goto(base)
+    click("Ask MunimJi")
+    click("Enable Hindi voice")
+    expect(page.get_by_role("button", name="Speak in Hindi")).to_be_visible(timeout=35000)
+    assert page.evaluate("window.calls === 0")
+    check_width()
+    page.context.set_offline(True)
+    click("Speak in Hindi")
+    expect(page.locator(".talk")).to_contain_text("permission denied")
+    click("Speak in Hindi")
+    page.wait_for_function("!!window.grant")
+    click("Cancel")
+    page.evaluate("window.grant()")
+    page.wait_for_function("window.track.readyState === 'ended'")
+    page.locator("#question").fill("Tel kitna hai?")
+    click("Ask")
+    expect(page.get_by_role("dialog")).to_contain_text("Which oil?")
+    print("PASS: opt-in model, denied mic, late permission, offline typed fallback")
+    page.close()
     browser.close()
 server.shutdown()

@@ -27,3 +27,9 @@
 **Choice** · Match complete subjects locally. Offer a user-initiated IndicXlit worker for unfamiliar Roman spellings, then require a tap before lookup. Keep pending UPI unverified and ask for a choice when names or oils overlap.
 **Alternatives** · Rules alone miss spellings. Running the model for every question downloads about 60 MB before compression. Cloud suggestions would send shop words off-device.
 **Revisit** · Measure cold load, peak RAM, battery use and spelling accuracy on 4 GB Android hardware before wider use. This browser preview has no microphone, real records or transaction writes.
+
+# 006 · One spoken question at a time
+**Date** · 2026-12-29
+**Choice** · Load Vosk Hindi on request, process mic audio in memory, and reuse the read-only lookup rules. Speak with a local system voice. Require a separate tap to read a balance or pending receipt aloud.
+**Alternatives** · Browser speech recognition can use a server and local Hindi support varies. Cloud recognition would send audio off-device. Typing stays available if voice fails.
+**Revisit** · Desktop Chromium used roughly 344 MiB more aggregate RSS after one synthetic question. Measure on a 4 GB Android phone in a noisy shop before expanding grammar or enabling continuous listening.

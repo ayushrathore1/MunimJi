@@ -2,9 +2,17 @@
 
 **Dukaan ka hisaab, apni awaaz mein.**
 
+[**Open the live MunimJi demo ↗**](https://munimji-one.vercel.app/) · [Web preview source](https://github.com/ayushrathore1/MunimJi/tree/proto/web-ask-hinglish/web)
+
+Open **Ask MunimJi**, tap **Enable Hindi voice** (about 51 MB), then **Speak in Hindi**. Try “आटा कितना बचा है?” or “रमेश का कितना बाकी है?” You can also type without enabling the microphone.
+
+The demo uses fictional shop data. It processes microphone audio on the device and saves no recordings or entries. Spoken replies require a local Hindi or English voice. For privacy, tap **Read aloud** to hear amounts.
+
+## Android app
+
 MunimJi is a planned offline voice assistant for kirana shops. A shopkeeper will be able to speak in Hindi or Hinglish, hear what will change, and confirm a sale, a credit entry (*udhaar*) or a repayment (*vasooli*).
 
-**Project status** · P0 in progress. The [Kotlin/JVM ledger](android/core/ledger/src/main/kotlin/com/munimji/ledger) previews a bill or a cash repayment. The [Room prototype](android/core/database) saves confirmed sales, repayments, supplier purchases and stock settings in a local test database. It tracks supplier dues, gross profit and low stock. There is no Android UI, microphone or APK yet.
+**Project status** · P0 in progress. The [Kotlin/JVM ledger](android/core/ledger/src/main/kotlin/com/munimji/ledger) previews a bill or a cash repayment. The [Room prototype](android/core/database) saves confirmed sales, repayments, supplier purchases and stock settings in a local test database. It tracks supplier dues, gross profit and low stock. The Android app has no UI, microphone integration or APK yet.
 
 **Start here:** [Product blueprint](docs/PRODUCT_REQUIREMENTS.md) · [Development roadmap](docs/ROADMAP.md) · [Prototype plan](docs/PROTOTYPE_PLAN.md) · [Contributing](CONTRIBUTING.md)
 
@@ -28,7 +36,13 @@ Questions use local rules for one item or customer at a time. An unfamiliar Roma
 
 Known questions work offline once the page has loaded. After a successful suggestion, the model stays available in that tab for two minutes after its last use. A refresh or a cold start may require a connection. There is no offline installation or promise that the browser will cache the pack.
 
-The preview never requests the microphone, posts transactions, verifies payments or opens the Android database. Refreshing resets the preview controls. All fonts, icons and illustrations ship with the build. The application does not need an API key or runtime server.
+### Ask by voice
+
+The first tap loads the [Vosk Hindi 0.22 model](https://alphacephei.com/vosk/models) and [browser runtime](https://github.com/ccoreilly/vosk-browser). The second requests the mic for one question. Pause for a reply, tap **Done** or **Cancel**. Listening stops after 12 seconds. Closing the dialog, typing or hiding the tab releases the voice model. This is push-to-talk and has no background wake word.
+
+The model uses a limited Hindi vocabulary. Check the transcript, especially for names. A local Hindi voice is preferred, with local English or text as fallback. Audio stays in memory. Once loaded, recognition works offline while this dialog remains open. Use HTTPS or localhost for microphone access. A fresh load may require a connection.
+
+The preview never posts transactions, verifies payments or opens the Android database. Refreshing resets the preview controls. All fonts, icons and illustrations ship with the build. The application does not need an API key or runtime server.
 
 ### Build and test locally
 
@@ -41,7 +55,7 @@ npm --prefix web run build
 python -m http.server 4173 --directory web/build --bind 127.0.0.1
 ```
 
-Open [the local preview](http://127.0.0.1:4173). The build copies the [ONNX model files](https://github.com/cloudrumbles/indic-transliterate) and the ONNX Runtime Web assets. Install scripts are disabled in `web/.npmrc` since the native Node runtime is unused. The optional [browser checks](web/test/browser.py) use Python with Playwright and Chromium. After building, run `python web/test/browser.py` with Playwright's Chromium installed, or supply its executable path through `CHROMIUM_PATH`.
+Open [the local preview](http://127.0.0.1:4173). The build downloads and verifies the official Hindi ZIP, then repacks it for Vosk. To use a previously downloaded copy, set `VOSK_HI_ZIP` to its absolute path. The build copies the [ONNX model files](https://github.com/cloudrumbles/indic-transliterate) and the ONNX Runtime Web assets. Install scripts are disabled in `web/.npmrc` since the native Node runtime is unused. The optional [browser checks](web/test/browser.py) use Python with Playwright and Chromium. After building, run `python web/test/browser.py` with Playwright's Chromium installed, or supply its executable path through `CHROMIUM_PATH`.
 
 ### Amplify Hosting
 

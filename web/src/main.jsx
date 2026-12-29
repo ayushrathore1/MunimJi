@@ -545,7 +545,7 @@ function Page({ page }) {
                     <Option
                         icon={Mic}
                         title={t("Ask about stock or udhaar", "स्टॉक या उधार के बारे में पूछें")}
-                        note={t("No microphone needed", "माइक की ज़रूरत नहीं")}
+                        note={t("Type or speak in Hindi", "हिंदी में लिखें या बोलें")}
                         act={() => show({ kind: "voice" })}
                     />
                     <Option

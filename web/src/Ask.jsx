@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import { ArrowRight, Download, Search } from "lucide-react";
 import { ask, suggestions, replaceWord } from "./ask.js";
+import { Talk } from "./Talk.jsx";
 import { useShop } from "./Shared.jsx";
 
 // Keep only a successfully loaded worker between questions. Drop it after idle time.
@@ -63,6 +64,7 @@ export function Ask() {
     }
     return (
         <section className="ask">
+            <Talk key={text} onBegin={() => { stop(); setResult(null); }} />
             <form
                 onSubmit={(e) => {
                     e.preventDefault();
@@ -95,8 +97,8 @@ export function Ask() {
             </form>
             <small>
                 {t(
-                    "Hindi or Hinglish · Sample data · Mic off",
-                    "हिंदी या हिंग्लिश · नमूना डेटा · माइक बंद",
+                    "Hindi or Hinglish · Sample data",
+                    "हिंदी या हिंग्लिश · नमूना डेटा",
                 )}
             </small>
             {result && (

@@ -35,7 +35,6 @@ notices.push(
     "ONNX Runtime Web\n" +
         mit.replace("2025 cloudrumbles", "Microsoft Corporation. All rights reserved."),
 );
-await writeFile("build/licenses.txt", notices.join("\n"));
 
 // Only copy the model data. The package's Node runtime is never used or served.
 const pack = "build/spelling/";
@@ -46,3 +45,51 @@ for (const file of ["indicxlit_encoder.onnx", "indicxlit_decoder_v2.onnx", "voca
     await copyFile("node_modules/" + port + "/models/" + file, pack + file);
 for (const file of ["ort.wasm.min.mjs", "ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm"])
     await copyFile("node_modules/onnxruntime-web/dist/" + file, pack + file);
+
+// Repackage the official Hindi ZIP into the tar.gz layout expected by vosk-browser.
+import { createHash } from "node:crypto";
+import { createWriteStream } from "node:fs";
+import { createGzip } from "node:zlib";
+import { pipeline } from "node:stream/promises";
+import { unzipSync } from "fflate";
+import tar from "tar-stream";
+const model = "vosk-model-small-hi-0.22";
+const archive = process.env.VOSK_HI_ZIP
+    ? await readFile(process.env.VOSK_HI_ZIP)
+    : await fetch("https://alphacephei.com/vosk/models/" + model + ".zip").then(async (response) => {
+          if (!response.ok) throw Error("Hindi pack unavailable: " + response.status);
+          return Buffer.from(await response.arrayBuffer());
+      });
+if (
+    createHash("sha256").update(archive).digest("hex") !==
+    "7c50a10866889f0ac21d912c20537a055a597ed09fc1d3e5bcd798f9f0017e48"
+)
+    throw Error("Unexpected Hindi model archive");
+await mkdir("build/voice");
+// Use Emscripten's in-memory filesystem. IndexedDB is unavailable in some private
+// contexts. Fail the build if the pinned worker's storage code ever changes.
+const browser = await readFile("node_modules/vosk-browser/dist/vosk.js", "utf8");
+const encoded = browser.match(/createBase64WorkerFactory\('([^']+)'/)[1];
+const source = Buffer.from(encoded, "base64").toString();
+const memory = source.replace("this.Vosk.FS.mount(this.Vosk.IDBFS, {}, storagePath);", "");
+if (source === memory) throw Error("Review Vosk worker storage");
+await writeFile("build/voice/vosk.js", browser.replace(encoded, Buffer.from(memory).toString("base64")));
+const out = tar.pack();
+const compressed = pipeline(
+    out,
+    createGzip({ level: 5 }),
+    createWriteStream("build/voice/" + model + ".tar.gz"),
+);
+for (const [path, data] of Object.entries(unzipSync(archive))) {
+    if (path.endsWith("/"))
+        out.entry({ name: path.replace(model + "/", "model/"), type: "directory", mtime: new Date(0) });
+    else out.entry({ name: path.replace(model + "/", "model/"), mtime: new Date(0) }, Buffer.from(data));
+}
+out.finalize();
+await compressed;
+notices.push(
+    "Vosk Browser by Ciaran O'Reilly (modified to use memory storage) and Vosk Hindi 0.22 by Alpha Cephei (repacked from ZIP)\n" +
+        (await readFile("src/Apache-2.0.txt", "utf8")),
+    "uuid\n" + (await readFile("node_modules/uuid/LICENSE.md", "utf8")),
+);
+await writeFile("build/licenses.txt", notices.join("\n"));

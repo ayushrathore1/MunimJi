@@ -36,3 +36,11 @@
 {"suite":"ask","area":"urban","id":"ask-unsupported","text":"Ramesh Sharma ka udhaar kitna hai?","view":"unknown","label":"","writes":0}
 {"suite":"ask","area":"urban","id":"ask-sale","text":"Atta 5 kg bech do","view":"unknown","label":"","writes":0}
 {"suite":"ask","area":"urban","id":"ask-mixed","text":"Tel aur aata kitna hai?","view":"unknown","label":"","writes":0}
+{"suite":"voice","area":"rural","id":"voice-flour","text":"हेलो मुनीम जी आटा कितना बचा है","view":"product","label":"4 किलो","auto":true,"writes":0}
+{"suite":"voice","area":"rural","id":"voice-names","text":"रमेश का कितना उधार है","view":"choose","label":"कौन से रमेश","auto":true,"writes":0}
+{"suite":"voice","area":"rural","id":"voice-oil","text":"तेल कितना बचा है","view":"oils","label":"कौन सा तेल","auto":true,"writes":0}
+{"suite":"voice","area":"rural","id":"voice-cancel","text":"आटा कितना है नहीं रहने दो","view":"cancel","label":"रद्द","auto":true,"writes":0}
+{"suite":"voice","area":"urban","id":"voice-private","text":"रमेश यादव का कितना बाकी है","view":"person","label":"960","auto":false,"writes":0}
+{"suite":"voice","area":"urban","id":"voice-pending","text":"मोहन की यू पी आई पेंडिंग है","view":"receipt","label":"पुष्टि बाकी","auto":false,"writes":0}
+{"suite":"voice","area":"urban","id":"voice-reject","text":"रमेश के खाते में पांच सौ जोड़ दो","view":"unknown","label":"समझ","auto":true,"writes":0}
+{"suite":"voice","area":"urban","id":"voice-no-guess","text":"रमेश शर्मा का उधार","view":"unknown","label":"समझ","auto":true,"writes":0}
