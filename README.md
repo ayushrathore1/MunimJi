@@ -2,6 +2,12 @@
 
 **Dukaan ka hisaab, apni awaaz mein.**
 
+[**Open the live MunimJi demo ↗**](https://munimji-one.vercel.app/) · [Web preview source](https://github.com/ayushrathore1/MunimJi/tree/proto/web-amplify-preview/web)
+
+Try **Ask MunimJi** → **“Ramesh ka kitna baaki hai?”** and choose a customer to see their balance. Explore stock, supplier payments and reports in Hindi or English. The demo uses fictional shop data. It never saves entries or accesses the microphone.
+
+## Android app
+
 MunimJi is a planned offline voice assistant for kirana shops. A shopkeeper will be able to speak in Hindi or Hinglish, hear what will change, and confirm a sale, a credit entry (*udhaar*) or a repayment (*vasooli*).
 
 **Project status** · Planning. This repository contains product planning, the development roadmap and contribution guidelines. There is no runnable app yet.
