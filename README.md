@@ -2,9 +2,11 @@
 
 **Dukaan ka hisaab, apni awaaz mein.**
 
-[**Open the live MunimJi demo ↗**](https://munimji-one.vercel.app/) · [Web preview source](https://github.com/ayushrathore1/MunimJi/tree/proto/web-amplify-preview/web)
+[**Open the live MunimJi demo ↗**](https://munimji-one.vercel.app/) · [Web preview source](https://github.com/ayushrathore1/MunimJi/tree/proto/web-ask-hinglish/web)
 
-Try **Ask MunimJi** → **“Ramesh ka kitna baaki hai?”** and choose a customer to see their balance. Explore stock, supplier payments and reports in Hindi or English. The demo uses fictional shop data. It never saves entries or accesses the microphone.
+Open **Ask MunimJi**, tap **Enable Hindi voice** (about 51 MB), then **Speak in Hindi**. Try “आटा कितना बचा है?” or “रमेश का कितना बाकी है?” You can also type without enabling the microphone.
+
+The demo uses fictional shop data. It processes microphone audio on the device and saves no recordings or entries. Spoken replies require a local Hindi or English voice. For privacy, tap **Read aloud** to hear amounts.
 
 ## Android app
 
