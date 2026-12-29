@@ -21,3 +21,9 @@
 **Choice** · Render fictional shop examples with React and bundle static assets for [Amplify Hosting](https://docs.aws.amazon.com/amplify/hosting/userguide/yml-specification-syntax.html). Keep state in memory and ask for no microphone access. The Android ledger stays separate.
 **Alternatives** · A browser ledger would duplicate accounting rules. Live integration requires an authenticated API and a shop access model. A Web Speech recognizer could send audio outside the device.
 **Revisit** · Before enabling real entries, agree on an authenticated preview and confirmation API, offline behaviour and device privacy tests. Keep the current prototype gates unchanged.
+
+# 005 · Typed stock and customer questions
+**Date** · 2026-12-29
+**Choice** · Match complete subjects locally. Offer a user-initiated IndicXlit worker for unfamiliar Roman spellings, then require a tap before lookup. Keep pending UPI unverified and ask for a choice when names or oils overlap.
+**Alternatives** · Rules alone miss spellings. Running the model for every question downloads about 60 MB before compression. Cloud suggestions would send shop words off-device.
+**Revisit** · Measure cold load, peak RAM, battery use and spelling accuracy on 4 GB Android hardware before wider use. This browser preview has no microphone, real records or transaction writes.

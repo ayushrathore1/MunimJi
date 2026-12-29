@@ -4,7 +4,6 @@ import {
     Package,
     Search,
     Languages,
-    Mic,
     CalendarDays,
     ArrowRight,
     Wallet,
@@ -14,6 +13,7 @@ import {
     AudioLines,
 } from "lucide-react";
 import { customers, suppliers, stock, entries, examples, sample, drafts, periods } from "./fixtures.js";
+import { Ask } from "./Ask.jsx";
 import { ProductArt } from "./Art.jsx";
 import { useShop, types, modes, Transactions, Empty, Person, Option } from "./Shared.jsx";
 export function Dialog({ data }) {
@@ -230,18 +230,7 @@ export function Dialog({ data }) {
         }
         body = (
             <>
-                <div className="voice">
-                    <div>
-                        <Mic size={32} />
-                    </div>
-                    <h2>{t("Try a sample command", "उदाहरण चुनें")}</h2>
-                    <small>
-                        {t(
-                            "Tap a phrase to preview the reply. Microphone is off.",
-                            "जवाब देखने के लिए वाक्य चुनें। माइक बंद है।",
-                        )}
-                    </small>
-                </div>
+                <Ask />
                 {examples.map((r, i) => (
                     <Option key={i} icon={AudioLines} title={r[hi ? 1 : 0]} act={() => run(r)} />
                 ))}
@@ -257,6 +246,19 @@ export function Dialog({ data }) {
                 )}
             </p>
         );
+    } else if (kind === "oils") {
+        title = t("Which oil?", "कौन सा तेल?");
+        body = stock
+            .filter((item) => data.options.includes(item[0]))
+            .map((item) => (
+                <Option
+                    key={item[0]}
+                    icon={Package}
+                    title={item[hi ? 1 : 0]}
+                    note={item[3].endsWith(" L") ? t("Litres", "लीटर") : t("Bottles", "बोतलें")}
+                    act={() => show({ kind: "product", item })}
+                />
+            ));
     } else if (kind === "choose") {
         title = t("Which Ramesh?", "कौन से रमेश?");
         body = customers
@@ -271,7 +273,13 @@ export function Dialog({ data }) {
                         act={() => show({ kind: "draft", type: "sale", index: i === 0 ? 1 : 4 })}
                     />
                 ) : (
-                    <Person key={p[0]} person={p} />
+                    <Option
+                        key={p[0]}
+                        icon={Users}
+                        title={p[0]}
+                        note={p[2]}
+                        act={() => show({ kind: "person", person: p })}
+                    />
                 ),
             );
     } else if (kind === "person") {

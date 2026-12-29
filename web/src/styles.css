@@ -939,25 +939,52 @@ select {
     color: #724522;
     border-radius: 10px;
 }
-.voice {
-    text-align: center;
-    padding: 15px 0;
+.ask {
+    padding: 8px 0 0;
+    font-size: 14px;
+    font-weight: 600;
 }
-.voice div {
-    background: var(--green);
-    color: white;
-    border-radius: 50%;
-    height: 62px;
-    width: 62px;
-    display: grid;
-    place-items: center;
-    margin: 5px auto 23px;
-    box-shadow:
-        0 0 0 8px #d3eee2,
-        0 0 0 15px #edf9f1;
+.ask .field {
+    height: 50px;
+    border-color: #b5cec5;
+    padding-right: 5px;
+    margin-top: 10px;
 }
-.voice small {
-    margin-top: 6px;
+.ask input {
+    min-width: 0;
+    font-size: 16px;
+    color: #153f35;
+}
+.ask .primary {
+    flex: none;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border-radius: 8px;
+}
+.ask .primary:disabled {
+    opacity: .5;
+}
+.ask small {
+    font-weight: 450;
+    line-height: 1.5;
+}
+.ask h3 {
+    margin: 22px 0 4px;
+    font-size: 13px;
+    color: var(--sub);
+}
+.reply {
+    margin-top: 14px;
+    padding: 14px;
+    line-height: 1.5;
+    border-radius: 12px;
+    background: #eff8f3;
+    overflow-wrap: anywhere;
+}
+.reply small, .reply .link {
+    margin-top: 8px;
+    display: block;
 }
 .mobile {
     display: none;

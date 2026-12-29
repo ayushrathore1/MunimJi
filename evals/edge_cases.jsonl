@@ -24,3 +24,15 @@
 {"suite":"web","area":"urban","id":"web-cancel","text":"Nahi, rehne do","view":"cancel","label":"Cancelled","writes":0}
 {"suite":"web","area":"urban","id":"web-upi","text":"100 cash, 60 UPI bola, baaki udhaar","view":"sale","label":"UPI pending","writes":0}
 {"suite":"web","area":"urban","id":"web-repay","text":"Ramesh Kumar ne 150 cash diye","view":"repayment","label":"₹250","writes":0}
+{"suite":"ask","area":"rural","id":"ask-atta","text":"Aata kitna bacha hai?","view":"product","label":"4 kg","writes":0}
+{"suite":"ask","area":"rural","id":"ask-hindi","text":"आटा कितना बचा है?","view":"product","label":"4 kg","writes":0}
+{"suite":"ask","area":"rural","id":"ask-duplicate","text":"रमेश का कितना बाकी है?","view":"choose","label":"Ramesh Yadav","writes":0}
+{"suite":"ask","area":"rural","id":"ask-oil","text":"Tel kitna hai?","view":"oils","label":"Cooking oil","writes":0}
+{"suite":"ask","area":"rural","id":"ask-sugar","text":"Shakkar kitni bachi hai?","view":"product","label":"2 kg","writes":0}
+{"suite":"ask","area":"rural","id":"ask-unknown","text":"Chaawal kitna hai?","view":"spelling","label":"chaawal","writes":0}
+{"suite":"ask","area":"urban","id":"ask-full","text":"Ramesh Yadav ka kitna baaki hai?","view":"person","label":"₹960","writes":0}
+{"suite":"ask","area":"urban","id":"ask-upi","text":"Mohan ki UPI pending hai?","view":"receipt","label":"UPI pending","writes":0}
+{"suite":"ask","area":"urban","id":"ask-cancel","text":"Ramesh ka udhaar, nahi rehne do","view":"cancel","label":"","writes":0}
+{"suite":"ask","area":"urban","id":"ask-unsupported","text":"Ramesh Sharma ka udhaar kitna hai?","view":"unknown","label":"","writes":0}
+{"suite":"ask","area":"urban","id":"ask-sale","text":"Atta 5 kg bech do","view":"unknown","label":"","writes":0}
+{"suite":"ask","area":"urban","id":"ask-mixed","text":"Tel aur aata kitna hai?","view":"unknown","label":"","writes":0}
