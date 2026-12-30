@@ -2,7 +2,7 @@
 
 **Dukaan ka hisaab, apni awaaz mein.**
 
-[**Open the live MunimJi demo ↗**](https://munimji-one.vercel.app/) · [Web preview source](https://github.com/ayushrathore1/MunimJi/tree/proto/web-ask-hinglish/web)
+[**Open the live MunimJi demo ↗**](https://munimji-one.vercel.app/) · [Web preview source](web/)
 
 Open **Ask MunimJi**, tap **Enable Hindi voice** (about 51 MB), then **Speak in Hindi**. Try “आटा कितना बचा है?” or “रमेश का कितना बाकी है?” You can also type without enabling the microphone.
 
@@ -59,7 +59,7 @@ Open [the local preview](http://127.0.0.1:4173). The build downloads and verifie
 
 ### Amplify Hosting
 
-- **Git deployment** — Connect this repository and select `proto/web-ask-hinglish`. Build from the repository root. The [build specification](amplify.yml) installs the locked dependencies, runs the sample tests and publishes only `web/build`.
+- **Git deployment** — Connect this repository and select `main`. Build from the repository root. The [build specification](amplify.yml) installs the locked dependencies, runs the sample tests and publishes only `web/build`.
 - **Manual deployment** — Zip the contents of `web/build` with `index.html` at the archive root. Follow the [AWS Amplify Hosting manual deployment guide](https://docs.aws.amazon.com/amplify/hosting/userguide/manual-deploys.html).
 - Hash routes such as `/#inventory` work without a custom redirect rule. Keep the preview free of customer details, secrets and private shop data.
 
