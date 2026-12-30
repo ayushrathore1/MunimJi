@@ -1,0 +1,46 @@
+{"id":"dedh","area":"rural","text":"dedh kilo atta, 20 cash baaki udhaar","items":{"atta":"dedh kilo"},"cash":2000,"expect":{"sale":6000,"debt":4000,"stock":{"atta":10500}}}
+{"id":"peti","area":"rural","text":"do peti tel, 2400 cash","items":{"tel":"do peti"},"cash":240000,"expect":{"sale":240000,"debt":0,"stock":{"tel":3}}}
+{"id":"duplicate-name","area":"rural","text":"Ramesh ne 150 cash diye","matches":3,"payment":true,"cash":15000,"stop":"AMBIGUOUS_CUSTOMER"}
+{"id":"split-upi","area":"urban","text":"5 kilo atta, 100 cash, 60 UPI bola, baaki udhaar","items":{"atta":"5 kilo"},"cash":10000,"upi":6000,"expect":{"sale":20000,"debt":10000,"stock":{"atta":7000}}}
+{"id":"cancel","area":"urban","text":"atta aur tel... rehne do","items":{"atta":"paav kilo","tel":"1 piece"},"cancelled":true,"cash":0,"stop":"CANCELLED"}
+{"id":"repayment","area":"urban","text":"Ramesh ne 150 cash diye","payment":true,"cash":15000,"expect":{"sale":0,"debt":-15000,"stock":{}}}
+{"id":"sava-basket","area":"rural","text":"sava kilo atta aur ek bottle tel","items":{"atta":"sava kilo","tel":"ek piece"},"cash":12000,"expect":{"sale":15000,"debt":3000,"stock":{"atta":10750,"tel":26}}}
+{"id":"no-name","area":"urban","text":"paav kilo atta 10 UPI bheje hain","matches":0,"items":{"atta":"paav kilo"},"cash":0,"upi":1000,"stop":"MISSING_CUSTOMER"}
+{"suite":"posting","id":"cancel-before-haan","area":"rural","text":"Ramesh ko 5 kilo atta... nahi, ruk jao","actions":["sale","cancel","confirm"],"expected":["NO_DRAFT"],"rows":0,"stock":12000,"due":30000,"sales":0,"cash":0}
+{"suite":"posting","id":"expired-draft","area":"rural","text":"Haan likh do (kaafi der baad)","actions":["sale","expire","confirm"],"expected":["EXPIRED"],"rows":0,"stock":12000,"due":30000,"sales":0,"cash":0}
+{"suite":"posting","id":"double-haan","area":"rural","text":"Haan haan, likh do","actions":["sale","confirm","confirm","reopen","confirm"],"expected":["SAVED","ALREADY_SAVED","ALREADY_SAVED"],"rows":1,"stock":7000,"due":40000,"sales":20000,"cash":10000}
+{"suite":"posting","id":"other-counter","area":"urban","text":"Doosre counter par bhi atta bik gaya","actions":["sale","otherSale","confirm"],"expected":["STALE"],"rows":1,"stock":7000,"due":30000,"sales":20000,"cash":20000}
+{"suite":"posting","id":"payment-retry","area":"urban","text":"150 vasooli ki, pehle hi boli thi","actions":["sale","confirm","payment","confirm","reopen","confirm"],"expected":["SAVED","SAVED","ALREADY_SAVED"],"rows":2,"stock":7000,"due":25000,"sales":20000,"cash":25000}
+{"suite":"posting","id":"interrupted-write","area":"urban","text":"Bill likhte waqt storage error","actions":["sale","interrupt","reopen"],"expected":["ROLLED_BACK"],"rows":0,"stock":12000,"due":30000,"sales":0,"cash":0}
+{"suite":"stock","id":"opening-first","area":"rural","text":"Purane aate ka rate yaad nahi, dedh kilo becho","stock":12000,"due":0,"entries":0}
+{"suite":"stock","id":"two-cartons","area":"rural","text":"Do peti tel, 12 har peti, 80 rupaye bottle, 1000 diye","stock":51,"due":92000,"entries":1}
+{"suite":"stock","id":"supplier-partial","area":"rural","text":"10 kilo atta 30 rupaye kilo, 100 diye, phir 50 aur diye","stock":22000,"due":15000,"entries":2}
+{"suite":"stock","id":"retry-delivery","area":"urban","text":"Wahi delivery hai, dobara haan bola","stock":22000,"due":20000,"entries":1}
+{"suite":"stock","id":"weighted-margin","area":"urban","text":"12 kg at 20, 12 kg at 30, phir 4 kg at 40 beche","stock":20000,"due":36000,"profit":6000,"entries":2}
+{"suite":"stock","id":"rearm","area":"urban","text":"5 kg pe batao, refill ke baad phir se yaad dilana","stock":5000,"due":30000,"alerts":2,"entries":4}
+{"suite":"web","area":"rural","id":"web-dedh","text":"Ramesh ko dedh kilo atta","view":"sale","label":"1.5 kg","writes":0}
+{"suite":"web","area":"rural","id":"web-peti","text":"Do peti tel aaya","view":"purchase","label":"24 bottles","writes":0}
+{"suite":"web","area":"rural","id":"web-duplicate","text":"Ramesh ka kitna baaki hai?","view":"choose","label":"Ramesh Kumar","writes":0}
+{"suite":"web","area":"urban","id":"web-cancel","text":"Nahi, rehne do","view":"cancel","label":"Cancelled","writes":0}
+{"suite":"web","area":"urban","id":"web-upi","text":"100 cash, 60 UPI bola, baaki udhaar","view":"sale","label":"UPI pending","writes":0}
+{"suite":"web","area":"urban","id":"web-repay","text":"Ramesh Kumar ne 150 cash diye","view":"repayment","label":"₹250","writes":0}
+{"suite":"ask","area":"rural","id":"ask-atta","text":"Aata kitna bacha hai?","view":"product","label":"4 kg","writes":0}
+{"suite":"ask","area":"rural","id":"ask-hindi","text":"आटा कितना बचा है?","view":"product","label":"4 kg","writes":0}
+{"suite":"ask","area":"rural","id":"ask-duplicate","text":"रमेश का कितना बाकी है?","view":"choose","label":"Ramesh Yadav","writes":0}
+{"suite":"ask","area":"rural","id":"ask-oil","text":"Tel kitna hai?","view":"oils","label":"Cooking oil","writes":0}
+{"suite":"ask","area":"rural","id":"ask-sugar","text":"Shakkar kitni bachi hai?","view":"product","label":"2 kg","writes":0}
+{"suite":"ask","area":"rural","id":"ask-unknown","text":"Chaawal kitna hai?","view":"spelling","label":"chaawal","writes":0}
+{"suite":"ask","area":"urban","id":"ask-full","text":"Ramesh Yadav ka kitna baaki hai?","view":"person","label":"₹960","writes":0}
+{"suite":"ask","area":"urban","id":"ask-upi","text":"Mohan ki UPI pending hai?","view":"receipt","label":"UPI pending","writes":0}
+{"suite":"ask","area":"urban","id":"ask-cancel","text":"Ramesh ka udhaar, nahi rehne do","view":"cancel","label":"","writes":0}
+{"suite":"ask","area":"urban","id":"ask-unsupported","text":"Ramesh Sharma ka udhaar kitna hai?","view":"unknown","label":"","writes":0}
+{"suite":"ask","area":"urban","id":"ask-sale","text":"Atta 5 kg bech do","view":"unknown","label":"","writes":0}
+{"suite":"ask","area":"urban","id":"ask-mixed","text":"Tel aur aata kitna hai?","view":"unknown","label":"","writes":0}
+{"suite":"voice","area":"rural","id":"voice-flour","text":"हेलो मुनीम जी आटा कितना बचा है","view":"product","label":"4 किलो","auto":true,"writes":0}
+{"suite":"voice","area":"rural","id":"voice-names","text":"रमेश का कितना उधार है","view":"choose","label":"कौन से रमेश","auto":true,"writes":0}
+{"suite":"voice","area":"rural","id":"voice-oil","text":"तेल कितना बचा है","view":"oils","label":"कौन सा तेल","auto":true,"writes":0}
+{"suite":"voice","area":"rural","id":"voice-cancel","text":"आटा कितना है नहीं रहने दो","view":"cancel","label":"रद्द","auto":true,"writes":0}
+{"suite":"voice","area":"urban","id":"voice-private","text":"रमेश यादव का कितना बाकी है","view":"person","label":"960","auto":false,"writes":0}
+{"suite":"voice","area":"urban","id":"voice-pending","text":"मोहन की यू पी आई पेंडिंग है","view":"receipt","label":"पुष्टि बाकी","auto":false,"writes":0}
+{"suite":"voice","area":"urban","id":"voice-reject","text":"रमेश के खाते में पांच सौ जोड़ दो","view":"unknown","label":"समझ","auto":true,"writes":0}
+{"suite":"voice","area":"urban","id":"voice-no-guess","text":"रमेश शर्मा का उधार","view":"unknown","label":"समझ","auto":true,"writes":0}

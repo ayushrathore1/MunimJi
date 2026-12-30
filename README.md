@@ -2,7 +2,7 @@
 
 **Dukaan ka hisaab, apni awaaz mein.**
 
-[**Open the live MunimJi demo ↗**](https://munimji-one.vercel.app/) · [Web preview source](https://github.com/ayushrathore1/MunimJi/tree/proto/web-ask-hinglish/web)
+[**Open the live MunimJi demo ↗**](https://munimji-one.vercel.app/) · [Web preview source](web/)
 
 Open **Ask MunimJi**, tap **Enable Hindi voice** (about 51 MB), then **Speak in Hindi**. Try “आटा कितना बचा है?” or “रमेश का कितना बाकी है?” You can also type without enabling the microphone.
 
@@ -12,11 +12,56 @@ The demo uses fictional shop data. It processes microphone audio on the device a
 
 MunimJi is a planned offline voice assistant for kirana shops. A shopkeeper will be able to speak in Hindi or Hinglish, hear what will change, and confirm a sale, a credit entry (*udhaar*) or a repayment (*vasooli*).
 
-**Project status** · Planning. This repository contains product planning, the development roadmap and contribution guidelines. There is no runnable app yet.
+**Project status** · P0 in progress. The [Kotlin/JVM ledger](android/core/ledger/src/main/kotlin/com/munimji/ledger) previews a bill or a cash repayment. The [Room prototype](android/core/database) saves confirmed sales, repayments, supplier purchases and stock settings in a local test database. It tracks supplier dues, gross profit and low stock. The Android app has no UI, microphone integration or APK yet.
 
 **Start here:** [Product blueprint](docs/PRODUCT_REQUIREMENTS.md) · [Development roadmap](docs/ROADMAP.md) · [Prototype plan](docs/PROTOTYPE_PLAN.md) · [Contributing](CONTRIBUTING.md)
 
 **Planning library:** [GTM and unit economics](docs/GTM_AND_ECONOMICS.md) · [Research loop](docs/RESEARCH_LOOP.md) · [Skills and external resources](docs/SKILLS.md) · [Agent guide](AGENTS.md)
+
+## [Open the live MunimJi preview](https://munimji-one.vercel.app/)
+
+The [web preview](web/) is a separate, read-only walkthrough of a fictional shop. Try **Ask MunimJi** and type a question or choose a phrase, or use **New entry** to review a sample bill. Switch between Hindi and English, search the demo accounts, open a supplier receipt or inspect low stock and sample reports. Dates, chart trends and totals are illustrative fixtures. The transaction list is a selection of examples.
+
+### Try a question
+
+| Type in Ask MunimJi | What to expect |
+| --- | --- |
+| Aata kitna bacha hai? | Wheat flour, 4 kg |
+| रमेश का कितना बाकी है? | Choose a customer by name and locality before seeing a balance |
+| Tel kitna hai? | Choose mustard oil in litres or cooking oil in bottles |
+| Mohan ki UPI pending hai? | ₹450 pending, still unverified |
+| Chaawal kitna hai? | Choose **Suggest Hindi spelling**, then **चावल** to see 15 kg of rice |
+
+Questions use local rules for one item or customer at a time. An unfamiliar Roman spelling can trigger an optional [IndicXlit](https://github.com/AI4Bharat/IndicXlit) suggestion. Only the **Suggest Hindi spelling** button loads the model and WebAssembly runtime (about 60 MB before compression, hosted with the preview). The worker receives one word, never a balance or a receipt. Only suggestions matching the fictional shop appear. Choose a suggestion to look it up.
+
+Known questions work offline once the page has loaded. After a successful suggestion, the model stays available in that tab for two minutes after its last use. A refresh or a cold start may require a connection. There is no offline installation or promise that the browser will cache the pack.
+
+### Ask by voice
+
+The first tap loads the [Vosk Hindi 0.22 model](https://alphacephei.com/vosk/models) and [browser runtime](https://github.com/ccoreilly/vosk-browser). The second requests the mic for one question. Pause for a reply, tap **Done** or **Cancel**. Listening stops after 12 seconds. Closing the dialog, typing or hiding the tab releases the voice model. This is push-to-talk and has no background wake word.
+
+The model uses a limited Hindi vocabulary. Check the transcript, especially for names. A local Hindi voice is preferred, with local English or text as fallback. Audio stays in memory. Once loaded, recognition works offline while this dialog remains open. Use HTTPS or localhost for microphone access. A fresh load may require a connection.
+
+The preview never posts transactions, verifies payments or opens the Android database. Refreshing resets the preview controls. All fonts, icons and illustrations ship with the build. The application does not need an API key or runtime server.
+
+### Build and test locally
+
+Run from the repository root with Node.js 22 or 24 and npm.
+
+```sh
+npm --prefix web ci
+npm --prefix web test
+npm --prefix web run build
+python -m http.server 4173 --directory web/build --bind 127.0.0.1
+```
+
+Open [the local preview](http://127.0.0.1:4173). The build downloads and verifies the official Hindi ZIP, then repacks it for Vosk. To use a previously downloaded copy, set `VOSK_HI_ZIP` to its absolute path. The build copies the [ONNX model files](https://github.com/cloudrumbles/indic-transliterate) and the ONNX Runtime Web assets. Install scripts are disabled in `web/.npmrc` since the native Node runtime is unused. The optional [browser checks](web/test/browser.py) use Python with Playwright and Chromium. After building, run `python web/test/browser.py` with Playwright's Chromium installed, or supply its executable path through `CHROMIUM_PATH`.
+
+### Amplify Hosting
+
+- **Git deployment** — Connect this repository and select `main`. Build from the repository root. The [build specification](amplify.yml) installs the locked dependencies, runs the sample tests and publishes only `web/build`.
+- **Manual deployment** — Zip the contents of `web/build` with `index.html` at the archive root. Follow the [AWS Amplify Hosting manual deployment guide](https://docs.aws.amazon.com/amplify/hosting/userguide/manual-deploys.html).
+- Hash routes such as `/#inventory` work without a custom redirect rule. Keep the preview free of customer details, secrets and private shop data.
 
 ## One sale at the counter
 
@@ -46,6 +91,63 @@ The repayment increases cash and reduces Ramesh’s balance. Counting it as a se
 - Ask for clarification when a name, quantity or amount is ambiguous. Save only after confirmation.
 - Reopen the app and check the same balances. Alert the owner when an item reaches its reorder level.
 
-## Where to start
+## Run the P0 checks
 
-The first development decision is how to run speech recognition and spoken replies on the target phone. Compare the options in [the first milestone](docs/ROADMAP.md#1-device-and-speech-check) before choosing a stack. Use fictional shop data in every public example.
+Install a JDK (tested with Java 21) and run these commands from the repository root. The Gradle wrapper downloads Gradle 8.9, Kotlin 2.0.21 and test dependencies on the first run. The ledger itself works offline.
+
+**Windows PowerShell**
+
+```powershell
+.\gradlew.bat assembleDebug testDebugUnitTest ktlintCheck
+```
+
+**Linux or macOS**
+
+```sh
+./gradlew assembleDebug testDebugUnitTest ktlintCheck
+```
+
+During this JVM-only stage, `assembleDebug` builds the ledger and database JARs and `testDebugUnitTest` runs JUnit. Each module writes its results to `build/reports/tests/test/index.html` inside the module directory. After the first successful run, add `--offline` to repeat the checks without downloading dependencies.
+
+### How a confirmation works
+
+Open a prepared shop file with `KhataStore(path, driver)`. Use `store.counter()` for each session. Read saved values with `balancePaise` and `stockBaseUnits`, and close the store when finished.
+
+1. Pass product IDs, quantity phrases, cash, any UPI claim and matching customer IDs to `LedgerEngine.readBack`. The engine looks up prices and balances. It returns a clarification or a draft with a confirmation token.
+2. Show the draft to the operator. Call `confirm` with that token only after explicit approval. A second readback replaces the first. Cancellation, a restart before approval or a 30-second timeout invalidates a draft.
+3. Room recalculates the bill inside a transaction. If the stock, price or balance has changed, the caller must request a fresh readback. A valid confirmation writes the receipt, item prices, stock movements and customer ledger entries together.
+4. Retrying a saved token returns `ALREADY_SAVED`, including after closing and reopening the database. A fresh token permits a genuine repeat sale. UPI claims remain pending and cannot be silently cleared by a cash repayment.
+
+Run just the [database scenarios](android/core/database/src/test/kotlin/com/munimji/database/PostingTest.kt) with `./gradlew :android:core:database:test`, or `.\gradlew.bat :android:core:database:test` in PowerShell.
+
+**Test data only.** The JVM test fixture creates a temporary, unencrypted SQLite file with invented opening balances. The Android SQLCipher driver, key storage and real onboarding are still pending. Never enter real shop data into the fixture.
+
+### Supplier purchases, opening costs and alerts
+
+Room upgrades v1 shop files to v2 in place. If an item has stock but no cost, a sale or purchase containing it returns `OPENING_COST_REQUIRED` with the product ID. Other items remain usable. Ask the shopkeeper for the **purchase cost** per kg, litre or piece. Never assume the selling price.
+
+For example, start with 12 kg of atta at an unknown cost and a selling price of ₹40/kg. Pass each request below to `counter.readBack` separately. For a `Readback.StockReady` result, show `result.draft` and call `counter.confirm(result.confirmation)` only after approval. Request a fresh sale or delivery after confirming the opening cost.
+
+| Request | Result after confirmation |
+| --- | --- |
+| `StockRequest.Configure("atta", openingRatePaise = 2000, threshold = 5000)` | The existing 12 kg cost ₹240 in total. The alert level is 5 kg. |
+| `StockRequest.Purchase("s", listOf(Delivery("atta", "12 kg", 3000)), paidPaise = 0, newSupplierName = "Shyam")` | 24 kg cost ₹600, averaging ₹25/kg. Shyam is owed ₹360. |
+| Sell 4 kg for ₹160 | 20 kg remain. The sale cost ₹100 and earned ₹60 gross profit. |
+| `StockRequest.Pay("s", 10000)` | Shyam is owed ₹260. Sales and customer balances stay unchanged. |
+
+- Include the supplier name only on the first purchase. Supply one delivery per product and a `Listing` for each new product. A peti needs a known piece count and a rate per piece. Read `supplierDuePaise` and `supplierHistory` for outstanding amounts and payments.
+- **Free** includes stock and supplier records. `lowStock()` lists items at or below their threshold. After a sale returns `SAVED`, read `alertsFor(confirmation.id)` for new crossings. Stock must rise above the threshold before another sale can trigger an alert. These records are ready for a future Android notification screen.
+- **Pro and Business** add reports through the prototype `EntitlementManager`. `grossProfitPaise(startInclusive, endExclusive)` uses sale-time costs and epoch milliseconds. It returns `null` if any sale in the interval lacks historical cost. Opening rates never rewrite old sales.
+- `restockSuggestions(endExclusive, coverDays = 3)` uses the previous seven days of sales. It rounds the projected demand up to a whole base unit, takes the higher of that demand and the threshold, then subtracts current stock. It only suggests positive quantities.
+
+See the [inventory scenarios](android/core/database/src/test/kotlin/com/munimji/database/InventoryScenariosTest.kt) and [v1 migration test](android/core/database/src/test/kotlin/com/munimji/database/MigrationTest.kt).
+
+### What the preview does
+
+- Pass a structured sale, repayment or cancellation plus customer matches to `preview`. A `Draft` describes the proposed changes. A `Stop` identifies what to clarify or cancel. Neither writes data.
+- Prices are paise per kg, litre or piece. Stock is in grams, millilitres or pieces. A product sold by peti must have a known pack size. Each line rounds half-up to the nearest paisa.
+- A ₹200 bill with ₹100 cash and a ₹60 UPI claim leaves ₹100 outstanding. The draft separates ₹60 pending from ₹40 new credit. A spoken payment claim never verifies a transfer.
+- Existing customer advances and excess payments need a separate decision. The preview stops for review in both cases.
+- The [evaluation examples](evals/edge_cases.jsonl) pair fictional utterances with structured inputs. Only the quantity phrase is parsed. The preview suite checks calculations. The posting suite runs action sequences against Room and compares the journal with the closing balances. Full-command recognition is still pending.
+
+Follow the [prototype gates](docs/PROTOTYPE_PLAN.md) for implementation order. The [device and speech check](docs/ROADMAP.md#1-device-and-speech-check) remains a separate research task.
