@@ -1,0 +1,21 @@
+{
+  "name": "MunimJi — Voice Kirana Ledger",
+  "short_name": "MunimJi",
+  "description": "Offline-first Hindi & Hinglish voice khata, inventory, and billing assistant for Indian kirana shops.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f6f8f7",
+  "theme_color": "#08664f",
+  "lang": "en-IN",
+  "categories": ["business", "finance", "productivity"],
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

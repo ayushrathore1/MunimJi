@@ -1,5 +1,6 @@
-// Restrict recognition to demo questions. [unk] lets unrelated speech fail closed.
-const grammar = JSON.stringify([
+// Restrict recognition to demo questions when no dynamic grammar is provided.
+// [unk] lets unrelated speech fail closed.
+const demoGrammar = JSON.stringify([
     "हेलो मुनीम जी",
     "आटा कितना बचा है",
     "चीनी कितनी बची है",
@@ -27,6 +28,118 @@ const grammar = JSON.stringify([
     "रद्द",
     "[unk]",
 ]);
+
+export function buildShopGrammar(state = {}) {
+    const phrases = new Set([
+        "हेलो मुनीम जी",
+        "हाँ",
+        "हाँ सेव कर दो",
+        "सेव कर दो",
+        "लिख दो",
+        "ठीक है",
+        "नहीं रहने दो",
+        "रहने दो",
+        "रद्द",
+        "रद्द कर दो",
+        "पांच सौ नहीं पचास रुपये",
+        "पचास नहीं पांच रुपये",
+        "दो सौ नहीं बीस रुपये",
+        "आज कितनी बिक्री हुई",
+        "आज का हिसाब",
+        "आज कितना लाभ हुआ",
+        "आज कितना मुनाफा हुआ",
+        "कौन सा सामान कम है",
+        "कम स्टॉक",
+        "पांच सौ रुपये उधार लिख दो",
+        "दो सौ रुपये उधार लिख दो",
+        "सौ रुपये उधार लिख दो",
+        "पचास रुपये उधार लिख दो",
+        "बीस रुपये दे दिए",
+        "दो सौ रुपये दे दिए",
+        "सौ रुपये दे दिए",
+        "पचास रुपये दे दिए",
+        "पांच सौ रुपये दे दिए",
+        "कितना बाकी है",
+        "कितना उधार है",
+        "कितना बचा है",
+        "कितनी बची है",
+        "आटा",
+        "चीनी",
+        "तेल",
+        "चावल",
+        "दूध",
+        "दाल",
+        "बिस्किट",
+        "आटा कितना बचा है",
+        "चीनी कितनी बची है",
+        "तेल कितना बचा है",
+        "चावल कितना बचा है",
+        "दूध कितना बचा है",
+        "डेढ़ किलो आटा",
+        "दो किलो चीनी",
+        "पचास किलो आटा",
+        "बीस लीटर तेल",
+        "दो पेटी बिस्किट",
+        "एक सौ",
+        "दो सौ",
+        "तीन सौ",
+        "चार सौ",
+        "पांच सौ",
+        "हज़ार",
+        "बीस",
+        "तीस",
+        "चालीस",
+        "पचास",
+        "[unk]",
+    ]);
+
+    const addAliases = (raw) => {
+        if (!raw) return;
+        for (const token of String(raw).split(/[,|]/)) {
+            const clean = token.trim();
+            if (/^[\u0900-\u097f ]+$/u.test(clean)) phrases.add(clean);
+        }
+    };
+
+    for (const c of state.customers || []) {
+        addAliases(c.name);
+        addAliases(c.aliases);
+        const firstHindi = String(c.aliases || "")
+            .split(/[,|]/)
+            .map((s) => s.trim())
+            .find((s) => /^[\u0900-\u097f]+$/u.test(s));
+        if (firstHindi) {
+            phrases.add(`${firstHindi} के नाम पांच सौ रुपये उधार लिख दो`);
+            phrases.add(`${firstHindi} के नाम दो सौ रुपये उधार लिख दो`);
+            phrases.add(`${firstHindi} के नाम सौ रुपये उधार लिख दो`);
+            phrases.add(`${firstHindi} के नाम पचास रुपये उधार लिख दो`);
+            phrases.add(`${firstHindi} ने बीस रुपये दे दिए`);
+            phrases.add(`${firstHindi} ने पचास रुपये दे दिए`);
+            phrases.add(`${firstHindi} ने सौ रुपये दे दिए`);
+            phrases.add(`${firstHindi} ने दो सौ रुपये दे दिए`);
+            phrases.add(`${firstHindi} का कितना बाकी है`);
+            phrases.add(`अब ${firstHindi} का कितना बाकी है`);
+            phrases.add(`${firstHindi} का उधार कितना है`);
+        }
+    }
+    for (const s of state.suppliers || []) {
+        addAliases(s.name);
+        addAliases(s.aliases);
+    }
+    for (const p of state.products || []) {
+        addAliases(p.name);
+        addAliases(p.aliases);
+        const firstHindi = String(p.aliases || "")
+            .split(/[,|]/)
+            .map((s) => s.trim())
+            .find((s) => /^[\u0900-\u097f]+$/u.test(s));
+        if (firstHindi) {
+            phrases.add(`${firstHindi} कितना बचा है`);
+            phrases.add(`${firstHindi} कितनी बची है`);
+        }
+    }
+    return JSON.stringify([...phrases]);
+}
 
 let runtime;
 function loadRuntime() {
@@ -69,7 +182,7 @@ export async function loadHindi(signal) {
 }
 
 // One turn owns one stream. Cancel also covers a permission prompt resolved after closing.
-export function listen({ model, newTurn }, { answer, error, started }) {
+export function listen({ model, newTurn }, { answer, error, started, customGrammar = demoGrammar, openVocab = false }) {
     const ctx = new AudioContext({ sampleRate: 16000 });
     let stream,
         node,
@@ -85,6 +198,7 @@ export function listen({ model, newTurn }, { answer, error, started }) {
         source?.disconnect();
         if (node) {
             node.onaudioprocess = null;
+            if (node.port) node.port.onmessage = null;
             node.disconnect();
         }
         if (ctx.state !== "closed") ctx.close().catch(() => {});
@@ -107,7 +221,9 @@ export function listen({ model, newTurn }, { answer, error, started }) {
         disconnect();
         vad.cancel();
         timer = setTimeout(fail, 8000);
-        recognizer = new model.KaldiRecognizer(16000, grammar);
+        recognizer = openVocab
+            ? new model.KaldiRecognizer(16000)
+            : new model.KaldiRecognizer(16000, customGrammar || demoGrammar);
         recognizer.on("result", ({ result }) => {
             if (stopped) return;
             cancel();
@@ -142,14 +258,28 @@ export function listen({ model, newTurn }, { answer, error, started }) {
             if (stopped) return disconnect();
             source = ctx.createMediaStreamSource(stream);
             // Feed mono PCM straight to the worker. Leave the output silent.
-            node = ctx.createScriptProcessor(2048, 1, 1);
-            node.onaudioprocess = (event) => {
-                if (stopped || finishing) return;
-                // Batch main-thread callbacks while retaining Silero's 32 ms frame size.
-                const pcm = event.inputBuffer.getChannelData(0);
-                for (let i = 0; i < pcm.length; i += 512)
-                    vad.push(pcm.slice(i, i + 512), detected).catch(fail);
-            };
+            if (ctx.audioWorklet) {
+                await ctx.audioWorklet.addModule(new URL("./voice/capture-worklet.js", location.href).href);
+                if (stopped) return disconnect();
+                node = new AudioWorkletNode(ctx, "munim-capture", {
+                    numberOfInputs: 1,
+                    numberOfOutputs: 1,
+                    outputChannelCount: [1],
+                });
+                node.port.onmessage = ({ data }) => {
+                    if (stopped || finishing) return;
+                    vad.push(data, detected).catch(fail);
+                };
+            } else {
+                node = ctx.createScriptProcessor(2048, 1, 1);
+                node.onaudioprocess = (event) => {
+                    if (stopped || finishing) return;
+                    // Batch main-thread callbacks while retaining Silero's 32 ms frame size.
+                    const pcm = event.inputBuffer.getChannelData(0);
+                    for (let i = 0; i < pcm.length; i += 512)
+                        vad.push(pcm.slice(i, i + 512), detected).catch(fail);
+                };
+            }
             source.connect(node);
             node.connect(ctx.destination);
             timer = setTimeout(finish, 12000);

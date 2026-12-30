@@ -50,5 +50,18 @@ class KhataStore(
         return database.ledger().reorder(endExclusive, coverDays)
     }
 
+    suspend fun dailySummary(
+        startInclusive: Long,
+        endExclusive: Long,
+    ): DailySummary = database.ledger().dailySummary(startInclusive, endExclusive)
+
+    suspend fun auditLogs(): List<AuditLog> = database.ledger().auditLogs()
+
+    suspend fun reverseTransaction(
+        txId: String,
+        reason: String,
+        approvedByOwner: Boolean,
+    ): Boolean = database.ledger().reverse(txId, reason, approvedByOwner)
+
     override fun close() = database.close()
 }

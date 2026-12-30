@@ -111,3 +111,12 @@ await build({
     outfile: "build/voice/detector.js",
 });
 await copyFile("node_modules/@ricky0123/vad-web/dist/silero_vad_v5.onnx", "build/voice/silero.onnx");
+await copyFile("src/capture-worklet.js", "build/voice/capture-worklet.js");
+await copyFile("src/manifest.webmanifest", "build/manifest.webmanifest");
+await copyFile("src/icon.svg", "build/icon.svg");
+const shellAssets = ["./", "./index.html", `./${asset(".js")}`, `./${asset(".css")}`, "./manifest.webmanifest", "./icon.svg"];
+for (const outPath of Object.keys(result.metafile.outputs)) {
+    if (outPath.endsWith(".woff2")) shellAssets.push(`./${outPath.slice(6)}`);
+}
+const swTemplate = await readFile("src/sw.js", "utf8");
+await writeFile("build/sw.js", swTemplate.replace("__SHELL_ASSETS__", JSON.stringify(shellAssets)));

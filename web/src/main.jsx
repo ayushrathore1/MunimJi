@@ -1,4 +1,5 @@
 import { LocalShop } from "./LocalShop.jsx";
+import { PwaShop } from "./PwaShop.jsx";
 import { createRoot } from "react-dom/client";
 import { useEffect, useState } from "react";
 import {
@@ -607,4 +608,28 @@ function Report() {
         </section>
     );
 }
-createRoot(document.getElementById("root")).render(document.querySelector("meta[name=munimji-local]") ? <LocalShop /> : <App />);
+if ("serviceWorker" in navigator && !document.querySelector("meta[name=munimji-local]")) {
+    window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+    });
+}
+const rootEl = document.getElementById("root");
+const root = createRoot(rootEl);
+let stayInPreview = location.hash === "#preview" || new URLSearchParams(location.search).has("preview");
+function renderRoot() {
+    if (document.querySelector("meta[name=munimji-local]")) {
+        root.render(<LocalShop />);
+    } else if (location.hash === "#preview" || new URLSearchParams(location.search).has("preview")) {
+        stayInPreview = true;
+        root.render(<App />);
+    } else if (location.hash === "#app") {
+        stayInPreview = false;
+        root.render(<PwaShop />);
+    } else if (stayInPreview) {
+        root.render(<App />);
+    } else {
+        root.render(<PwaShop />);
+    }
+}
+renderRoot();
+window.addEventListener("hashchange", renderRoot);

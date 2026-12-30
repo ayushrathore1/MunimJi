@@ -57,3 +57,26 @@
 {"suite":"desktop","area":"urban","id":"local-claim","input":{"kind":"repay","party":"Ramesh Kumar","amount":"1"},"error":"CHECK_PAYMENT"}
 {"suite":"desktop","area":"urban","id":"local-low","input":{"kind":"sale","party":"Ramesh Kumar","item":"Aata","quantity":"4 kg","amount":"160"},"due":"20.00"}
 {"suite":"desktop","area":"urban","id":"local-vendor","input":{"kind":"pay","party":"Shyam","amount":"99.50"},"due":"100.50"}
+{"suite":"nlu","id":"nlu-udhaar-500","area":"rural","text":"Ramesh ke naam 500 rupaye udhaar likh do","intent":"ADD_CREDIT","customer":"Ramesh","amountPaise":50000,"cashPaise":0}
+{"suite":"nlu","id":"nlu-repay-200","area":"rural","text":"Ramesh ne 200 rupaye de diye","intent":"RECORD_REPAYMENT","customer":"Ramesh","amountPaise":20000,"cashPaise":20000}
+{"suite":"nlu","id":"nlu-multi-sale","area":"rural","text":"Shyam ko dedh kilo aata aur do kilo cheeni di hai","intent":"RECORD_SALE","customer":"Shyam","items":[{"product":"aata","quantity":"dedh kilo"},{"product":"cheeni","quantity":"do kilo"}]}
+{"suite":"nlu","id":"nlu-purchase-rate","area":"rural","text":"50 kilo aata aaya hai 32 rupaye kilo","intent":"RECORD_PURCHASE","items":[{"product":"aata","quantity":"50 kilo","ratePaise":3200}]}
+{"suite":"nlu","id":"nlu-purchase-peti","area":"rural","text":"Do peti biscuit aayi hain","intent":"RECORD_PURCHASE","items":[{"product":"biscuit","quantity":"do peti"}]}
+{"suite":"nlu","id":"nlu-purchase-oil","area":"urban","text":"20 litre tel aaya hai 120 rupaye litre","intent":"RECORD_PURCHASE","items":[{"product":"tel","quantity":"20 litre","ratePaise":12000}]}
+{"suite":"nlu","id":"nlu-split-cash-upi","area":"urban","text":"200 cash aur 300 UPI mila hai","intent":"RECORD_REPAYMENT","cashPaise":20000,"upiPaise":30000,"upiStatus":"PENDING"}
+{"suite":"nlu","id":"nlu-correct-amount","area":"rural","text":"500 nahi 50 rupaye","intent":"CORRECT_TRANSACTION","oldAmountPaise":50000,"newAmountPaise":5000}
+{"suite":"nlu","id":"nlu-cancel-rehne","area":"urban","text":"Rehne do, cancel kar do","intent":"CANCEL_TRANSACTION"}
+{"suite":"nlu","id":"nlu-check-profit","area":"urban","text":"Aaj kitna profit hua?","intent":"CHECK_PROFIT"}
+{"suite":"nlu","id":"nlu-daily-summary","area":"urban","text":"Aaj kitni sale hui?","intent":"DAILY_SUMMARY"}
+{"suite":"nlu","id":"nlu-low-stock","area":"rural","text":"Kaunsa samaan khatam hone wala hai?","intent":"LOW_STOCK_REPORT"}
+{"suite":"nlu","id":"nlu-check-balance","area":"rural","text":"Ramesh ka kitna paisa baki hai?","intent":"CHECK_BALANCE","customer":"Ramesh"}
+{"suite":"nlu","id":"nlu-check-stock-hi","area":"rural","text":"आटा कितना बचा है?","intent":"CHECK_STOCK","items":[{"product":"aata"}]}
+{"suite":"nlu","id":"nlu-create-customer","area":"rural","text":"Naya grahak jodo Suresh Azad Nagar","intent":"CREATE_CUSTOMER","customer":"Suresh Azad Nagar"}
+{"suite":"nlu","id":"nlu-supplier-pay","area":"urban","text":"Shyam Traders ko 1000 rupaye payment ki","intent":"RECORD_SUPPLIER_PAYMENT","supplier":"Shyam Traders","amountPaise":100000}
+{"suite":"nlu","id":"nlu-confirm-haan","area":"rural","text":"Haan, save kar do","intent":"CONFIRM"}
+{"suite":"nlu","id":"nlu-hindi-udhaar","area":"rural","text":"रमेश के नाम 500 रुपये उधार लिख दो","intent":"ADD_CREDIT","customer":"रमेश","amountPaise":50000,"cashPaise":0}
+{"suite":"nlu","id":"nlu-vosk-udhaar","area":"rural","text":"रमेश के नाम पांच सौ रुपये उधार लिख दो","intent":"ADD_CREDIT","customer":"रमेश","amountPaise":50000,"cashPaise":0}
+{"suite":"nlu","id":"nlu-vosk-correct","area":"rural","text":"पांच सौ नहीं पचास रुपये","intent":"CORRECT_TRANSACTION","oldAmountPaise":50000,"newAmountPaise":5000}
+{"suite":"nlu","id":"nlu-vosk-confirm","area":"rural","text":"हाँ सेव कर दो","intent":"CONFIRM"}
+{"suite":"nlu","id":"nlu-vosk-repay","area":"rural","text":"रमेश ने बीस रुपये दे दिए","intent":"RECORD_REPAYMENT","customer":"रमेश","amountPaise":2000,"cashPaise":2000}
+{"suite":"nlu","id":"nlu-vosk-balance","area":"rural","text":"अब रमेश का कितना बाकी है","intent":"CHECK_BALANCE","customer":"रमेश"}

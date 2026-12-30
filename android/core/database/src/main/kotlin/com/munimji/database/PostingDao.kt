@@ -50,6 +50,36 @@ internal abstract class PostingDao {
     @Query("SELECT * FROM products WHERE threshold IS NOT NULL AND stock <= threshold ORDER BY id")
     abstract suspend fun lowStock(): List<Item>
 
+    @Query("SELECT * FROM audit_logs ORDER BY timestampMillis DESC, id DESC LIMIT 100")
+    abstract suspend fun auditLogs(): List<AuditLog>
+
+    @Insert
+    abstract suspend fun insertAuditLog(log: AuditLog)
+
+    @Query("SELECT * FROM shop_settings WHERE id = 'default'")
+    abstract suspend fun shopSettings(): ShopSettings?
+
+    @Insert
+    abstract suspend fun upsertShopSettings(settings: ShopSettings)
+
+    @Query("UPDATE transactions SET reversedBy = :reversalId WHERE id = :originalId AND reversedBy IS NULL")
+    protected abstract suspend fun markReversed(
+        originalId: String,
+        reversalId: String,
+    ): Int
+
+    @Query("SELECT * FROM transactions WHERE id = :id")
+    abstract suspend fun receipt(id: String): Receipt?
+
+    @Query(
+        "SELECT * FROM transactions WHERE createdAtMillis >= :start " +
+            "AND createdAtMillis < :end AND reversedBy IS NULL ORDER BY createdAtMillis, id",
+    )
+    abstract suspend fun activeBetween(
+        start: Long,
+        end: Long,
+    ): List<Receipt>
+
     @Query("SELECT * FROM products ORDER BY id")
     abstract suspend fun allProducts(): List<Item>
 
@@ -71,7 +101,7 @@ internal abstract class PostingDao {
     @Query(
         """
         SELECT i.* FROM transaction_items i JOIN transactions t ON i.txId=t.id
-        WHERE t.type='SALE' AND t.createdAtMillis >= :start AND t.createdAtMillis < :end
+        WHERE t.type='SALE' AND t.reversedBy IS NULL AND t.createdAtMillis >= :start AND t.createdAtMillis < :end
     """,
     )
     protected abstract suspend fun soldLines(
@@ -214,6 +244,20 @@ internal abstract class PostingDao {
                 )
             check(updateAccount(updated) == 1)
         }
+        insertAuditLog(
+            AuditLog(
+                id = newId(),
+                txId = id,
+                actorRole = "OWNER",
+                action = type,
+                oldJson = null,
+                newJson =
+                    """{"type":"$type","salesPaise":${draft.salesPaise},""" +
+                        """"cashPaise":${draft.cashPaise},"pendingUpiPaise":${draft.pendingUpiPaise}}""",
+                approvedByOwner = true,
+                timestampMillis = System.currentTimeMillis(),
+            ),
+        )
         return Result.SAVED
     }
 
@@ -283,5 +327,109 @@ internal abstract class PostingDao {
             val needed = com.munimji.ledger.reorderQuantity(units, row.stock, row.threshold, days)
             if (needed > 0) Restock(row.id, units, row.stock, needed) else null
         }
+    }
+
+    @Transaction
+    open suspend fun dailySummary(
+        start: Long,
+        end: Long,
+    ): DailySummary {
+        require(start < end)
+        var sales = 0L
+        var cash = 0L
+        var pendingUpi = 0L
+        var repayments = 0L
+        for (tx in activeBetween(start, end)) {
+            when (tx.type) {
+                "SALE" -> {
+                    sales = Math.addExact(sales, tx.salesPaise)
+                    cash = Math.addExact(cash, tx.cashPaise)
+                    pendingUpi = Math.addExact(pendingUpi, tx.pendingUpiPaise)
+                }
+                "PAYMENT" -> {
+                    cash = Math.addExact(cash, tx.cashPaise)
+                    repayments = Math.addExact(repayments, tx.cashPaise)
+                    pendingUpi = Math.addExact(pendingUpi, tx.pendingUpiPaise)
+                }
+            }
+        }
+        return DailySummary(sales, cash, repayments, pendingUpi)
+    }
+
+    @Transaction
+    open suspend fun reverse(
+        originalTxId: String,
+        reason: String,
+        approvedByOwner: Boolean,
+    ): Boolean {
+        if (!approvedByOwner) return false
+        val orig = receipt(originalTxId) ?: return false
+        if (orig.reversedBy != null || (orig.type != "SALE" && orig.type != "PAYMENT")) return false
+        val reversalId = newId()
+        check(markReversed(orig.id, reversalId) == 1)
+        val now = System.currentTimeMillis()
+        insertReceipt(
+            Receipt(
+                id = reversalId,
+                contentHash = "reversal:${orig.id}",
+                type = "REVERSAL",
+                customerId = orig.customerId,
+                salesPaise = -orig.salesPaise,
+                cashPaise = -orig.cashPaise,
+                pendingUpiPaise = -orig.pendingUpiPaise,
+                upiStatus = "NA",
+                createdAtMillis = now,
+                actorRole = "OWNER",
+                note = reason,
+            ),
+        )
+        for (line in lines(orig.id)) {
+            val product = checkNotNull(item(line.productId))
+            val restoredValue = product.valuePaise?.let { base -> line.costPaise?.let { c -> Math.addExact(base, c) } ?: base }
+            move(Movement(reversalId, line.productId, line.quantityBase))
+            check(
+                updateStock(
+                    product.copy(
+                        stock = Math.addExact(product.stock, line.quantityBase),
+                        valuePaise = restoredValue,
+                        revision = Math.incrementExact(product.revision),
+                    ),
+                ) == 1,
+            )
+        }
+        orig.customerId?.let { customerId ->
+            val customer = checkNotNull(account(customerId))
+            var delta = 0L
+            if (orig.salesPaise > 0) {
+                addEntry(AccountEntry(reversalId, customerId, "SALE_REVERSAL", -orig.salesPaise))
+                delta -= orig.salesPaise
+            }
+            if (orig.cashPaise > 0) {
+                addEntry(AccountEntry(reversalId, customerId, "CASH_REVERSAL", orig.cashPaise))
+                delta += orig.cashPaise
+            }
+            check(
+                updateAccount(
+                    customer.copy(
+                        balancePaise = Math.addExact(customer.balancePaise, delta),
+                        pendingUpiPaise = Math.subtractExact(customer.pendingUpiPaise, orig.pendingUpiPaise),
+                        revision = Math.incrementExact(customer.revision),
+                    ),
+                ) == 1,
+            )
+        }
+        insertAuditLog(
+            AuditLog(
+                id = newId(),
+                txId = originalTxId,
+                actorRole = "OWNER",
+                action = "REVERSAL",
+                oldJson = """{"type":"${orig.type}","salesPaise":${orig.salesPaise},"cashPaise":${orig.cashPaise}}""",
+                newJson = """{"reversalId":"$reversalId","reason":"${reason.replace("\"", "'")}"}""",
+                approvedByOwner = true,
+                timestampMillis = now,
+            ),
+        )
+        return true
     }
 }

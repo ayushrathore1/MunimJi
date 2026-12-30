@@ -2,13 +2,16 @@
 
 **Dukaan ka hisaab, apni awaaz mein.**
 
-[**Open the live MunimJi demo ↗**](https://munimji-one.vercel.app/) · [Web preview source](web/)
+[**Open MunimJi Web PWA ↗**](https://munimji-one.vercel.app/) · [Sample UI preview (`#preview`)](https://munimji-one.vercel.app/#preview) · [Web source](web/)
 
-Open **Ask MunimJi**, tap **Enable Hindi voice** (about 64 MB of uncompressed assets), then **Live conversation** or **Speak in Hindi**. Try “आटा कितना बचा है?” or “रमेश का कितना बाकी है?” You can also type without enabling the microphone.
+**MunimJi** is an installable, offline-first Web PWA for Indian kirana shops — no ZIP download, Java install, or CMD launcher required. On first open, choose **Start Empty Real Shop** (clean persistent IndexedDB ledger) or **Start with Sample Kirana** (editable local demo).
 
-The demo uses fictional shop data. It processes microphone audio on the device and saves no recordings or entries. Spoken replies require a local Hindi or English voice. For privacy, tap **Read aloud** to hear amounts.
+- **Offline-first & persistent:** Service Worker caches the app shell; voice & spelling models cache on demand once loaded. Financial data stays locally in IndexedDB with JSON backup export and validated restore.
+- **Voice-driven transactions:** Tap **Ask MunimJi** to speak or type Hindi/Hinglish commands (e.g., *"Ramesh ke naam 500 rupaye udhaar likh do"*, *"500 nahi 50 rupaye"*, *"Haan, save kar do"*, *"Ramesh ne 200 rupaye de diye"*, *"Aaj kitni sale hui?"*). Uses offline **Vosk + Silero VAD** with dynamic shop-specific grammar by default (`AudioWorkletNode`, RAM-only audio); online browser recognition requires explicit opt-in consent.
+- **Accounting safety:** Integer-paise (`Long`/`BigInt`) arithmetic, confirm-before-commit drafts, pending UPI isolation, owner-gated reversals, and immutable `audit_logs`. Repayments never inflate sales revenue.
+- **Legacy desktop pilot:** Kept under [desktop/](desktop/) as a reference only until Android/sync phases complete.
 
-## Private laptop pilot
+## Private laptop pilot (legacy reference)
 
 The [desktop launcher](desktop/) starts a separate shop on a random port at `127.0.0.1`. It uses the Kotlin ledger and Room v2 with [Sealite](https://github.com/pasichDev/sealite) and SQLCipher. Nothing syncs with the public demo. The local API checks the host, origin and a random per-launch token. Keep the terminal link private. Anyone with access to the unlocked session can see or change the shop.
 
@@ -71,11 +74,10 @@ python -m http.server 4173 --directory web/build --bind 127.0.0.1
 
 Open [the local preview](http://127.0.0.1:4173). The build downloads and verifies the official Hindi ZIP, then repacks it for Vosk. To use a previously downloaded copy, set `VOSK_HI_ZIP` to its absolute path. The build copies the [ONNX model files](https://github.com/cloudrumbles/indic-transliterate) and the ONNX Runtime Web assets. Install scripts are disabled in `web/.npmrc` since the native Node runtime is unused. The optional [browser checks](web/test/browser.py) use Python with Playwright and Chromium. After building, run `python web/test/browser.py` with Playwright's Chromium installed, or supply its executable path through `CHROMIUM_PATH`.
 
-### Amplify Hosting
+### Vercel Hosting
 
-- **Git deployment** — Connect this repository and select `main`. Build from the repository root. The [build specification](amplify.yml) installs the locked dependencies, runs the sample tests and publishes only `web/build`.
-- **Manual deployment** — Zip the contents of `web/build` with `index.html` at the archive root. Follow the [AWS Amplify Hosting manual deployment guide](https://docs.aws.amazon.com/amplify/hosting/userguide/manual-deploys.html).
-- Hash routes such as `/#inventory` work without a custom redirect rule. Keep the preview free of customer details, secrets and private shop data.
+- **Git deployment** — Connect this repository and select `main`. Vercel reads [vercel.json](vercel.json), installs locked dependencies, runs `npm --prefix web test`, builds `web/build`, and serves `COOP`/`COEP` headers for WebAssembly and local storage workers.
+- **PWA note** — After initial load, the Service Worker caches the app shell for offline use. Voice models are cached on demand when enabled. Keep the public demo free of private shop data and secrets.
 
 ## One sale at the counter
 

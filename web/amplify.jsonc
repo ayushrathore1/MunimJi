@@ -1,8 +1,0 @@
-{
-  "name": "munimji",
-  "deploy": {
-    "install": "npm ci --no-audit --no-fund",
-    "build": "npm run build && test -s build/index.html",
-    "output_directory": "build"
-  }
-}

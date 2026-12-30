@@ -64,7 +64,7 @@ export function Ask() {
     }
     return (
         <section className="ask">
-            <Talk key={text} onBegin={() => { stop(); setResult(null); }} />
+            <Talk onBegin={() => { stop(); setResult(null); }} />
             <form
                 onSubmit={(e) => {
                     e.preventDefault();

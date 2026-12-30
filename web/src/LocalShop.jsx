@@ -469,13 +469,6 @@ export function LocalShop() {
                                     )}
                                 </p>
                                 <Talk
-                                    key={
-                                        question +
-                                        ":" +
-                                        shop.history.length +
-                                        ":" +
-                                        shop.customers.length
-                                    }
                                     resolve={(q, previous) => shopAnswer(shop, q, previous)}
                                     onBegin={() => reply(null)}
                                 />

@@ -29,21 +29,21 @@ public final class Launcher {
         origin = "http://" + host;
     }
 
-    private void lock() {
+    private synchronized void lock() {
         if (vault != null) vault.close();
         vault = null;
     }
 
-    private void expire() {
-        if (System.nanoTime() - lastUse >= TimeUnit.MINUTES.toNanos(10)) lock();
+    private synchronized void expire() {
+        if (vault != null && System.nanoTime() - lastUse >= TimeUnit.MINUTES.toNanos(10)) lock();
     }
 
-    private JSONObject command(String action, JSONObject data) {
+    private synchronized JSONObject command(String action, JSONObject data) {
         expire();
-        lastUse = System.nanoTime();
         if ("lock".equals(action)) lock();
         if ("lock".equals(action) || "status".equals(action))
             return new JSONObject().put("exists", Files.exists(file)).put("open", vault != null);
+        lastUse = System.nanoTime();
         if ("unlock".equals(action) && vault == null) {
             String key = data.getString("key");
             if (!Files.exists(file) && (key.length() < 12 || !key.equals(data.optString("repeat"))))
@@ -70,9 +70,11 @@ public final class Launcher {
             String path = x.getRequestURI().getPath();
             if (!host.equals(h.getFirst("Host"))) { x.sendResponseHeaders(403,-1); return; }
             if (path.startsWith("/api/")) {
+                String contentType = h.getFirst("Content-Type");
                 if (!"POST".equals(x.getRequestMethod()) || !origin.equals(h.getFirst("Origin"))
                         || !token.equals(h.getFirst("X-Munim"))
-                        || !"application/json".equals(h.getFirst("Content-Type"))) {
+                        || contentType == null
+                        || !contentType.toLowerCase(Locale.ROOT).startsWith("application/json")) {
                     x.sendResponseHeaders(403,-1);
                     return;
                 }

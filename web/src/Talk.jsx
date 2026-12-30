@@ -14,7 +14,9 @@ export function Talk({ onBegin, resolve = voiceAnswer }) {
     const model = useRef(),
         pack = useRef(),
         turn = useRef(),
-        speech = useRef();
+        speech = useRef(),
+        resolveRef = useRef(resolve);
+    resolveRef.current = resolve;
 
     const session = useRef(null);
     const [live, setLive] = useState(false);
@@ -85,7 +87,7 @@ export function Talk({ onBegin, resolve = voiceAnswer }) {
         setHeard(text.replaceAll("[unk]", "…"));
         turn.current = null;
         setState("ready");
-        const answer = selected || resolve(followUp(previous?.kind, text), previous);
+        const answer = selected || resolveRef.current(followUp(previous?.kind, text), previous);
         setReply(answer);
         silence();
         if (!text || !answer.auto || answer.kind === "cancel") endLive();

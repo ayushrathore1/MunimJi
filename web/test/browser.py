@@ -30,7 +30,7 @@ with sync_playwright() as playwright:
             window.micRequested = true; throw Error("Unexpected mic request")
         }""")
         # No account updates or browser state are expected from this preview.
-        page.goto(base)
+        page.goto(base + '#preview')
         dialog = page.get_by_role('dialog')
 
         def click(text):
@@ -205,7 +205,7 @@ with sync_playwright() as playwright:
             });
         };
     """)
-    page.goto(base)
+    page.goto(base + '#preview')
     click("Ask MunimJi")
     click("Enable Hindi voice")
     expect(page.get_by_role("button", name="Speak in Hindi")).to_be_visible(timeout=35000)

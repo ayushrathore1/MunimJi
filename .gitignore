@@ -4,6 +4,7 @@
 .gradle/
 .kotlin/
 .dart_tool/
+.venv-test/
 **/build/
 *.iml
 .DS_Store

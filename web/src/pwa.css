@@ -1,0 +1,399 @@
+/* Unified Real Web PWA & Voice Transaction Assistant styles */
+.pwa-onboard {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: #f4f7f5;
+}
+.pwa-onboard-card {
+    background: #fff;
+    border: 1px solid #e2e8e5;
+    border-radius: 22px;
+    padding: 28px;
+    width: min(460px, 100%);
+    box-shadow: 0 18px 48px rgba(8, 102, 79, 0.08);
+    display: grid;
+    gap: 14px;
+}
+.pwa-onboard-card h1 {
+    margin: 0;
+    font-size: 26px;
+    letter-spacing: -0.02em;
+}
+.pwa-onboard-card p {
+    margin: 0;
+    color: #50605a;
+    line-height: 1.5;
+    font-size: 14px;
+}
+.pwa-onboard-card label {
+    display: grid;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #21302b;
+}
+.pwa-onboard-card input,
+.pwa-form input,
+.pwa-form select {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1px solid #cfd9d4;
+    border-radius: 12px;
+    font: inherit;
+    font-size: 15px;
+    box-sizing: border-box;
+    background: #fbfcfc;
+}
+.pwa-onboard-card input:focus,
+.pwa-form input:focus,
+.pwa-form select:focus {
+    outline: 2px solid rgba(8, 102, 79, 0.25);
+    border-color: #08664f;
+}
+.pwa-onboard-actions {
+    display: grid;
+    gap: 10px;
+    margin-top: 6px;
+}
+.pwa-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    background: #e6f4ef;
+    color: #08664f;
+}
+.pwa-badge.offline {
+    background: #fff4e0;
+    color: #9a5b00;
+}
+.pwa-form {
+    display: grid;
+    gap: 12px;
+}
+.pwa-form label {
+    display: grid;
+    gap: 5px;
+    font-size: 13px;
+    font-weight: 600;
+}
+.pwa-form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+}
+.pwa-row-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.pwa-fab {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 40;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 20px;
+    border: 0;
+    border-radius: 999px;
+    background: #08664f;
+    color: #fff;
+    font: inherit;
+    font-weight: 700;
+    font-size: 15px;
+    box-shadow: 0 12px 28px rgba(8, 102, 79, 0.35);
+    cursor: pointer;
+}
+.pwa-fab:hover {
+    background: #065340;
+}
+.pwa-muted {
+    color: #5d6c66;
+    font-size: 13px;
+}
+.pwa-pill-btn {
+    border: 1px solid #d7e0dc;
+    background: #fff;
+    color: #1e2d28;
+    border-radius: 10px;
+    padding: 7px 11px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.pwa-pill-btn.danger {
+    color: #b42318;
+    border-color: #f3c6c2;
+    background: #fff6f5;
+}
+.pwa-toast {
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: #e8f5ef;
+    color: #085944;
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 14px;
+}
+.pwa-toast.err {
+    background: #fff0ee;
+    color: #a61b11;
+}
+
+/* Voice Assistant Sheet */
+.va-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: rgba(15, 25, 22, 0.5);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 12px;
+}
+@media (min-width: 720px) {
+    .va-backdrop {
+        align-items: center;
+    }
+}
+.va-sheet {
+    background: #fff;
+    width: min(560px, 100%);
+    max-height: 90vh;
+    border-radius: 24px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
+}
+.va-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 18px;
+    border-bottom: 1px solid #e7ece9;
+}
+.va-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.va-brand small {
+    display: block;
+    color: #5a6a64;
+    font-size: 12px;
+}
+.va-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #08664f;
+}
+.va-dot.listening {
+    background: #d92d20;
+    box-shadow: 0 0 0 6px rgba(217, 45, 32, 0.18);
+    animation: va-pulse 1s infinite;
+}
+.va-dot.draft_readback {
+    background: #dc6803;
+}
+.va-dot.confirmed {
+    background: #067647;
+}
+@keyframes va-pulse {
+    0%,
+    100% {
+        transform: scale(1);
+    }
+    50% {
+        transform: scale(1.25);
+    }
+}
+.va-messages {
+    padding: 14px 16px;
+    overflow-y: auto;
+    display: grid;
+    gap: 10px;
+    flex: 1;
+}
+.va-bubble {
+    padding: 11px 14px;
+    border-radius: 16px;
+    max-width: 90%;
+    font-size: 15px;
+    line-height: 1.45;
+    position: relative;
+}
+.va-bubble p {
+    margin: 0;
+}
+.va-bubble.assistant {
+    background: #f1f6f4;
+    color: #162420;
+    justify-self: start;
+    padding-right: 38px;
+}
+.va-bubble.user {
+    background: #08664f;
+    color: #fff;
+    justify-self: end;
+}
+.va-speak {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    border: 0;
+    background: transparent;
+    color: #08664f;
+    cursor: pointer;
+    padding: 4px;
+}
+.va-choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.va-draft {
+    background: #fcfdfc;
+    border: 2px solid #08664f;
+    border-radius: 18px;
+    padding: 14px;
+    display: grid;
+    gap: 10px;
+}
+.va-draft-title {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: #08664f;
+    font-weight: 700;
+    font-size: 14px;
+}
+.va-draft dl {
+    margin: 0;
+    display: grid;
+    gap: 6px;
+}
+.va-draft dl > div {
+    display: flex;
+    justify-content: space-between;
+    font-size: 14px;
+}
+.va-draft dt {
+    color: #53635d;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+.va-draft dd {
+    margin: 0;
+    font-weight: 700;
+}
+.va-draft .warn-row dt,
+.va-draft .warn-row dd {
+    color: #b54708;
+}
+.va-draft .total-row {
+    border-top: 1px dashed #cbd6d1;
+    padding-top: 6px;
+    font-size: 16px;
+}
+.va-draft-actions {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+}
+.va-wave {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 48px;
+    background: #f7faf8;
+    border-top: 1px solid #e7ece9;
+}
+.va-wave i {
+    display: block;
+    width: 6px;
+    border-radius: 99px;
+    background: #08664f;
+    transition: height 80ms linear;
+}
+.va-error {
+    margin: 0;
+    padding: 8px 16px;
+    background: #fff1f0;
+    color: #a61b11;
+    font-size: 13px;
+}
+.va-chips {
+    display: flex;
+    gap: 6px;
+    padding: 8px 14px 4px;
+    overflow-x: auto;
+}
+.va-chips button {
+    white-space: nowrap;
+    border: 1px solid #dce5e1;
+    background: #f8fbfa;
+    color: #20312b;
+    border-radius: 999px;
+    padding: 6px 11px;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+.va-input-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    border-top: 1px solid #e7ece9;
+}
+.va-input-bar input {
+    flex: 1;
+    border: 1px solid #cfd9d4;
+    border-radius: 14px;
+    padding: 12px 14px;
+    font: inherit;
+    font-size: 15px;
+    min-width: 0;
+}
+.va-mic-btn {
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    border: 0;
+    background: #e6f4ef;
+    color: #08664f;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+.va-mic-btn.active {
+    background: #d92d20;
+    color: #fff;
+}
+.va-send {
+    height: 46px;
+    padding: 0 16px;
+    border-radius: 14px;
+}
+.va-privacy {
+    margin: 0;
+    padding: 0 16px 12px;
+    font-size: 11px;
+    color: #6b7a74;
+    text-align: center;
+}

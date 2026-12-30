@@ -22,7 +22,7 @@ Offline-first Android Hindi/Hinglish voice ledger, supplier/customer khata, & st
 9. **APK < 25 MB & ₹0 runtime AI.** Download Apache-2.0/MIT ASR & SLM packs on-demand to `filesDir`. Never bundle `.onnx` or `.litertlm` in APK.
 10. **LiteRT-LM safety.** Init `Engine` off main thread; bind `Engine` + `Conversation` to one single-thread executor; never double-`close()` or close failed init; cancel active stream before close.
 11. **Feature-flag discipline.** Gate features strictly by `PlanTier` (`FREE`, `PRO`, `BUSINESS`) via `EntitlementManager`.
-12. **Branch isolation.** Work on `proto/<id>-<slug>`; never commit directly to `main`.
+12. **Branch discipline.** Use `main` as the canonical branch with minimal branches; avoid unnecessary permanent branches and never force-push or perform destructive Git operations.
 
 ## Stack Anchors (Upgradable via Research Loop)
 - **App:** Kotlin, Jetpack Compose, Room + SQLCipher, ForegroundService (`microphone`), `minSdk 24`.

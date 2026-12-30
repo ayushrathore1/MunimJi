@@ -22,3 +22,10 @@ data class StockLevel(
     val remaining: Long,
     val threshold: Long,
 )
+
+data class DailySummary(
+    val salesPaise: Long,
+    val cashCollectedPaise: Long,
+    val repaymentsPaise: Long,
+    val pendingUpiPaise: Long,
+)

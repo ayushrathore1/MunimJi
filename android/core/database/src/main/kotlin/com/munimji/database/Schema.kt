@@ -1,6 +1,7 @@
 package com.munimji.database
 
 import androidx.room.AutoMigration
+import androidx.room.ColumnInfo
 import androidx.room.Database
 import androidx.room.Entity
 import androidx.room.PrimaryKey
@@ -13,6 +14,11 @@ internal data class Account(
     val balancePaise: Long,
     val pendingUpiPaise: Long = 0,
     val revision: Long = 0,
+    @ColumnInfo(defaultValue = "''") val name: String = "",
+    @ColumnInfo(defaultValue = "''") val aliases: String = "",
+    val phone: String? = null,
+    val locality: String? = null,
+    val nextDueDate: String? = null,
 )
 
 @Entity(tableName = "products")
@@ -25,6 +31,9 @@ internal data class Item(
     val revision: Long = 0,
     val valuePaise: Long? = null,
     val threshold: Long? = null,
+    @ColumnInfo(defaultValue = "''") val name: String = "",
+    @ColumnInfo(defaultValue = "''") val aliases: String = "",
+    @ColumnInfo(defaultValue = "1") val trackStock: Boolean = true,
 )
 
 @Entity(tableName = "transactions")
@@ -38,6 +47,9 @@ internal data class Receipt(
     val pendingUpiPaise: Long,
     val upiStatus: String,
     val createdAtMillis: Long,
+    val reversedBy: String? = null,
+    @ColumnInfo(defaultValue = "'OWNER'") val actorRole: String = "OWNER",
+    val note: String? = null,
 )
 
 @Entity(tableName = "transaction_items", primaryKeys = ["txId", "position"])
@@ -74,6 +86,30 @@ internal data class Supplier(
     val name: String,
     val duePaise: Long,
     val revision: Long,
+    val phone: String? = null,
+    @ColumnInfo(defaultValue = "''") val aliases: String = "",
+)
+
+@Entity(tableName = "audit_logs")
+data class AuditLog(
+    @PrimaryKey val id: String,
+    val txId: String,
+    val actorRole: String,
+    val action: String,
+    val oldJson: String?,
+    val newJson: String?,
+    val approvedByOwner: Boolean,
+    val timestampMillis: Long,
+)
+
+@Entity(tableName = "shop_settings")
+data class ShopSettings(
+    @PrimaryKey val id: String = "default",
+    val name: String,
+    val ownerName: String,
+    val location: String,
+    val language: String = "en",
+    val planTier: String = "FREE",
 )
 
 @Entity(tableName = "supplier_entries")
@@ -114,9 +150,14 @@ data class LowStockAlert(
         SupplierEntry::class,
         StockSetting::class,
         LowStockAlert::class,
+        AuditLog::class,
+        ShopSettings::class,
     ],
-    version = 2,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    version = 3,
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2),
+        AutoMigration(from = 2, to = 3),
+    ],
     exportSchema = true,
 )
 internal abstract class KhataDatabase : RoomDatabase() {
