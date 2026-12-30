@@ -59,7 +59,27 @@ with sync_playwright() as pw:
         catch {rejected=true}
         const backupOk = rejected && JSON.stringify(restored.transactions)===JSON.stringify(beforeRestore.transactions) &&
             JSON.stringify(restored)===JSON.stringify(await read());
-        return {results, backupOk, duplicate:[a.result,b.result].sort(),reject:typeof failed==="string",
+        const {backupStatus,saveProfile}=await import('/storage.js');
+        const {syncSnapshot,keyFor,newSecret}=await import('/vault.js');
+        const key=await keyFor(newSecret()),session={user:{id:crypto.randomUUID()}};
+        const files=new Map();
+        const client={put:async(_,n,b)=>{if(files.has(n))throw Error("CLOUD_409");files.set(n,b)},get:async(_,n)=>files.get(n)};
+        const pending=await backupStatus();
+        let offline=false;
+        try {await syncSnapshot({...client, put:async()=>{throw Error("offline")}},session,key)} catch {offline=true}
+        if(!offline || (await backupStatus()).verified)throw Error('Offline confirmation');
+        if(!await syncSnapshot(client,session,key) || !await syncSnapshot(client,session,key) || files.size!==1)
+            throw Error('Retry must verify the same version');
+        await saveProfile({...restored.profile,location:"A"});
+        const race=await syncSnapshot({...client,get:async(_,n)=>{
+            await saveProfile({...restored.profile,location:"B"});
+            return files.get(n);
+        }},session,key);
+        if(race || (await backupStatus()).verified)throw Error('Stale upload acknowledged');
+        let stale=false;
+        try {await restoreBackup(backup,pending.revision)}catch(e){stale=e.message==="SHOP_CHANGED"}
+        if(!stale || (await read()).profile.location!=="B")throw Error('Stale restore');
+        return {encryptedRetry:true,results, backupOk, duplicate:[a.result,b.result].sort(),reject:typeof failed==="string",
                 unchanged:JSON.stringify(before)===JSON.stringify(after)};
     }""")
     print(results)

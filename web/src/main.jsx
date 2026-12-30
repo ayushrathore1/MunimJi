@@ -39,6 +39,7 @@ import { ProductArt, Shop } from "./Art.jsx";
 import { Context, useShop, types, Transactions, Empty, Person, Option } from "./Shared.jsx";
 import "@fontsource-variable/dm-sans/wght.css";
 import "./styles.css";
+import "./shop.css";
 import { Dialog } from "./Dialog.jsx";
 const nav = [
     ["home", "Dashboard", "डैशबोर्ड", LayoutDashboard],

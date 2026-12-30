@@ -396,7 +396,7 @@ function cleanText(raw) {
         .trim()
         .toLowerCase()
         .replace(/^(?:(?:hello|हेलो|हैलो)\s+)?(?:munim(?:ji)?|मुनीम(?:\s*जी)?)\s*[,।]?\s*/u, "")
-        .replace(/[?.,!।]+/gu, " ")
+        .replace(/[?,!।]+|\.(?![0-9])/gu, " ")
         .replace(/\s+/g, " ")
         .trim();
     return spokenNumbersToDigits(base);
@@ -446,9 +446,10 @@ export function parseHinglish(raw) {
     const q = cleanText(raw);
     if (!q) return { intent: "UNKNOWN", raw };
 
-    if (/(^| )(rehne do|rahne do|cancel|ruko|mat karo|chhodo|रहने दो|रद्द|रुको|छोड़ो)( |$)/u.test(q)) {
+    if (/(^| )(rehne do|rahne do|cancel|ruko|mat|मत|ruk jao|chhodo|रहने दो|रद्द|रुको|छोड़ो)( |$)/u.test(q)) {
         return { intent: "CANCEL_TRANSACTION", raw };
     }
+    if (/[0-9]\.[0-9]{3}|[0-9]\.[0-9]+\.|[0-9],[0-9]|(^| )\.[0-9]/u.test(normalizeDigits(raw))) return {intent:"UNKNOWN", raw};
     const corr = /([0-9]+(?:\.[0-9]{1,2})?)\s*(?:nahi|nahin|नहीं)\s*([0-9]+(?:\.[0-9]{1,2})?)/u.exec(q);
     if (corr) {
         const oldAmountPaise = rupeesToPaise(corr[1]);
@@ -457,7 +458,8 @@ export function parseHinglish(raw) {
             return { intent: "CORRECT_TRANSACTION", raw, oldAmountPaise, newAmountPaise };
         }
     }
-    if (/^(haan|han|ha|yes|ok|okay|theek hai|thik hai|save kar do|likh do|haan save kar do|haan likh do|हाँ|हां|सेव कर दो|लिख दो|ठीक है|हाँ सेव कर दो|हाँ लिख दो)$/u.test(q)) {
+    if (/(^| )(nahi|nahin|नहीं|नही|no)( |$)/u.test(q)) return {intent:"CANCEL_TRANSACTION", raw};
+    if (/^(save kar do|haan save kar do|haan likh do|yes save|confirm and save|सेव कर दो|हाँ सेव कर दो|हां सेव कर दो|हाँ लिख दो)$/u.test(q)) {
         return { intent: "CONFIRM", raw };
     }
     const createCust = /^(?:naya grahak|new customer|grahak jodo|add customer|नया ग्राहक|ग्राहक जोड़ो)(?:\s+(?:jodo|add|बनाओ|जोड़ो))?\s+(.+)$/u.exec(q);
@@ -475,8 +477,8 @@ export function parseHinglish(raw) {
     }
 
     const cashMatch = /([0-9]+(?:\.[0-9]{1,2})?)\s*(?:rupaye|rs|रुपये|₹)?\s*(?:cash|nakad|नकद)/u.exec(q);
-    const upiMatch = /([0-9]+(?:\.[0-9]{1,2})?)\s*(?:rupaye|rs|रुपये|₹)?\s*(?:upi|यूपीआई|online|ऑनलाइन)/u.exec(q);
-    if (cashMatch && upiMatch && /(mila|mile|diye|diya|payment|paid|मिला|मिले|दिए|दिया)/u.test(q)) {
+    const upiMatch = /([0-9]+(?:\.[0-9]{1,2})?)\s*(?:rupaye|rs|रुपये|₹)?\s*(?:upi|यूपीआई|online|ऑनलाइन|phone ?pe|paytm|gpay|google pay|फोनपे|पेटीएम|गूगल पे)/u.exec(q);
+    if (cashMatch && upiMatch && !extractItems(q, null).length && /(mila|mile|diye|diya|payment|paid|मिला|मिले|दिए|दिया)/u.test(q)) {
         const cashPaise = rupeesToPaise(cashMatch[1]);
         const upiPaise = rupeesToPaise(upiMatch[1]);
         const verbMatch = /\s+(?:ne|ko|ने|को)\s+/u.exec(q);
@@ -506,7 +508,7 @@ export function parseHinglish(raw) {
     }
 
     if (/(kitna|kitne|kitni|कितना|कितने|कितनी)/u.test(q) && /(udhar|udhaar|baki|baaki|bakaya|paisa|paise|khata|balance|उधार|बाकी|बकाया|पैसा|खाता)/u.test(q)) {
-        const m = /^(?:ab|अब\s+)?(.+?)\s+(?:ka|ke|ki|का|के|की)\s+/u.exec(q);
+        const m = /^(?:ab|अब\s+)?(.+?)\s+(?:(?:ka|ke|ki|का|के|की)\s+|(?=kitna|kitni|kitne|कितना|कितनी|कितने))/u.exec(q);
         if (m) return { intent: "CHECK_BALANCE", raw, customer: titleCasePreserveDevanagari(m[1].replace(/^(?:ab|अब)\s+/u, "")) };
     }
 

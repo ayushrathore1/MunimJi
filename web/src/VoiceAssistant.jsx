@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Mic, MicOff, Send, Volume2, X, Check, RotateCcw, AlertTriangle, Sparkles, ShieldCheck, Radio } from "lucide-react";
 import {
     parseHinglish,
+    rupeesToPaise,
     matchEntities,
     previewSale,
     previewRepayment,
@@ -56,7 +57,7 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
         {
             role: "assistant",
             text: t(
-                "Namaste! Speak or type a sale, udhaar, repayment, purchase, or question in Hindi/Hinglish.",
+                "Try “Ramesh ke naam 500 rupaye udhaar likh do”. I’ll read it back before you save.",
                 "नमस्ते! हिंदी या हिंग्लिश में बिक्री, उधार, वसूली, खरीद या कोई सवाल बोलें या लिखें।",
             ),
         },
@@ -82,6 +83,8 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
     const stateRef = useRef(state);
     stateRef.current = state;
     const saving = useRef(false);
+    const generation = useRef(0);
+    const followUp = useRef(null);
     const utterance = useRef(null);
     utterance.current = handleUtterance;
     const draftRef = useRef(draft);
@@ -92,7 +95,14 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
     }, [messages, draft, choices]);
 
     useEffect(() => {
+        function hide() {
+            if (!document.hidden) return;
+            liveRef.current=false; setLiveMode(false); stopMic();
+            setDraft(null);setPendingContext(null);setChoices([]);setInput("");setPhase("IDLE");
+        }
+        document.addEventListener("visibilitychange",hide);
         return () => {
+            document.removeEventListener("visibilitychange",hide);
             liveRef.current = false;
             stopMic();
             voskAbortRef.current?.abort();
@@ -106,6 +116,15 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
     }
 
     function stopMic() {
+        generation.current++;
+        clearTimeout(followUp.current);
+        if (!voskModelRef.current && voskAbortRef.current) {
+            voskAbortRef.current.abort();
+            setVoskStatus("idle");
+        }
+        if (recRef.current) {
+            recRef.current.onend = recRef.current.onerror = recRef.current.onresult = null;
+        }
         voskTurnRef.current?.cancel();
         voskTurnRef.current = null;
         try {
@@ -153,18 +172,22 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
     }
 
     async function startOfflineListening(continuous = false) {
+        stopMic();
+        const token = generation.current;
         const model = await ensureOfflineModel();
+        if (token !== generation.current) return;
         if (!model) {
             setPhase(draftRef.current ? "DRAFT_READBACK" : "IDLE");
             return;
         }
         liveRef.current = continuous;
         setLiveMode(continuous);
-        setPhase("LISTENING");
+        setPhase("PREPARING");
         setMicError("");
         const dynamicGrammar = buildShopGrammar(stateRef.current);
         voskTurnRef.current = listen(model, {
             customGrammar: dynamicGrammar,
+            level: volume => setEnergy([0.3,0.6,0.9,1,0.9,0.6,0.3].map(scale=>Math.max(.12,scale*volume))),
             openVocab: false,
             started: () => setPhase("LISTENING"),
             error: (reason) => {
@@ -201,12 +224,13 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
         });
     }
 
-    async function startVisualizer() {
+    async function startVisualizer(token) {
         if (!navigator.mediaDevices?.getUserMedia) return;
         try {
             const stream = await navigator.mediaDevices.getUserMedia({
                 audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
             });
+            if (token !== generation.current) {stream.getTracks().forEach(track=>track.stop());return;}
             streamRef.current = stream;
             const ctx = new AudioContext();
             ctxRef.current = ctx;
@@ -257,7 +281,7 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
         }
         stopMic();
         setPhase("LISTENING");
-        startVisualizer();
+        startVisualizer(generation.current);
         const rec = new SpeechRec();
         rec.lang = "hi-IN";
         rec.interimResults = true;
@@ -293,16 +317,21 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
             }
         };
         recRef.current = rec;
-        rec.start();
+        try { rec.start(); } catch {
+            stopMic(); setPhase("IDLE"); setMicError(t("Use the keyboard or try again.","लिखकर पूछें या फिर कोशिश करें।"));
+        }
     }
 
     function announce(enText, hiText, allowFollowUp = true) {
         const text = hi ? hiText : enText;
         addMsg("assistant", text);
+        const token=generation.current;
+        clearTimeout(followUp.current);
         speakText(text, () => {
+            if (token !== generation.current) return;
             if (allowFollowUp && liveRef.current && engineMode === "offline" && voskModelRef.current) {
-                setTimeout(() => {
-                    if (liveRef.current) startOfflineListening(true);
+                followUp.current=setTimeout(() => {
+                    if (token === generation.current && liveRef.current) startOfflineListening(true);
                 }, 350);
             }
         });
@@ -467,7 +496,7 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
         }
         setPhase("CLARIFYING");
         setPendingContext({ kind: "chooseCustomer", parsed });
-        if (matches.length > 1) {
+        if (matches.length > 0) {
             setChoices(
                 matches.map((c) => ({
                     label: `${c.name}${c.locality ? " · " + c.locality : ""}`,
@@ -541,6 +570,7 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
 
     async function confirmDraft() {
         if (!draft || saving.current) return;
+        stopMic();
         if (Date.now() - draft.issuedAt > 60_000) {
             setDraft(null);
             setPhase("CANCELLED");
@@ -579,6 +609,7 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
     }
 
     function cancelDraft() {
+        stopMic();
         setDraft(null);
         setPendingContext(null);
         setChoices([]);
@@ -590,32 +621,57 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
         if (saving.current) return;
         const text = raw.trim();
         if (!text) return;
+        stopMic();
         addMsg("user", text);
         setPhase("UNDERSTANDING");
         setChoices([]);
 
-        const parsed = parseHinglish(text);
+        let parsed = parseHinglish(text);
+        if (parsed.intent === "UNKNOWN") {
+            const ask = /^(.+?)\s+(?:kitna|kitni|कितनी|कितना)\s+(?:bacha|bachi|बचा|बची)(?: hai| है)?[?।]?$/iu.exec(text);
+            if (ask) parsed = {intent:"CHECK_STOCK", items:[{product:ask[1]}]};
+        }
 
         // Handle pending multi-turn clarifications first
         if (parsed.intent === "CANCEL_TRANSACTION") {
             cancelDraft();
             return;
         }
+        if (parsed.intent === "CONFIRM" && !draft) {
+            setPhase("IDLE");
+            setPendingContext(null);
+            announce("Nothing to confirm. Repeat the entry.","कोई एंट्री नहीं है। पूरी एंट्री फिर बोलें।");
+            return;
+        }
         if (parsed.intent === "CONFIRM" && draft) {
             confirmDraft();
+            return;
+        }
+        if (draft && /^(haan|han|yes|ok|okay|हाँ|हां|ठीक है)$/i.test(text)) {
+            setPhase("DRAFT_READBACK");
+            announce("Check the details. Say Haan save kar do, or cancel.", "विवरण जाँचें। हाँ सेव कर दो या रद्द बोलें।");
             return;
         }
         if (draft) setDraft(null);
         if (parsed.intent === "CORRECT_TRANSACTION" && draft) {
             const np = parsed.newAmountPaise;
+            const original = draft.type === "PAYMENT" ? draft.cashPaise + draft.pendingUpiPaise
+                : draft.type === "CREDIT" ? draft.salesPaise : draft.paidPaise;
+            if (!["PAYMENT","CREDIT","SUPPLIER_PAY"].includes(draft.type) || !np || parsed.oldAmountPaise !== original || (draft.cashPaise && draft.pendingUpiPaise)) {
+                setPhase("CLARIFYING");
+                announce("Amount unclear. Repeat the whole entry with the payment method.", "रकम साफ़ नहीं है। भुगतान के तरीके के साथ पूरी एंट्री फिर बोलें।");
+                return;
+            }
             if (draft.type === "CREDIT") {
                 const cust = state.customers.find((c) => c.id === draft.customerId);
-                showDraft(previewDirectCredit({ customer: cust, amountPaise: np }));
+                const adjusted = previewDirectCredit({ customer: cust, amountPaise: np });
+                if (adjusted.error) return clarifyError(adjusted.error);
+                showDraft(adjusted);
                 return;
             }
             if (draft.type === "PAYMENT") {
                 const cust = state.customers.find((c) => c.id === draft.customerId);
-                const p = previewRepayment({ customer: cust, cashPaise: np, upiClaimPaise: 0 });
+                const p = previewRepayment({ customer: cust, cashPaise: draft.pendingUpiPaise ? 0 : np, upiClaimPaise: draft.pendingUpiPaise ? np : 0 });
                 if (p.error) return clarifyError(p.error);
                 showDraft(p);
                 return;
@@ -627,7 +683,16 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
                 return;
             }
         }
-        if (pendingContext?.kind === "needSupplier") {
+        if (pendingContext?.kind === "chooseCustomer" && parsed.intent==="UNKNOWN") {
+            const query = pendingContext.parsed.customer;
+            const candidates = query ? matchEntities(query,state.customers) : state.customers;
+            const spoken = text.toLowerCase();
+            const selected = candidates.filter(c=>[c.name,c.locality].some(name=>name && name.toLowerCase()===spoken));
+            if (selected.length===1) return buildDraftFromParsed(pendingContext.parsed,selected[0]);
+            return askCustomer(pendingContext.parsed);
+        }
+        setPendingContext(null);
+        if (pendingContext?.kind === "needSupplier" && parsed.intent==="UNKNOWN") {
             const sm = matchEntities(text, state.suppliers);
             const sup = sm.length === 1 ? sm[0] : { id: null, name: text, duePaise: 0 };
             showDraft({
@@ -641,10 +706,11 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
             });
             return;
         }
-        if (pendingContext?.kind === "needRate") {
+        if (pendingContext?.kind === "needRate" && parsed.intent==="UNKNOWN") {
             const num = text.match(/([0-9]+(?:\.[0-9]{1,2})?)/);
             if (num) {
-                const ratePaise = Math.round(Number(num[1]) * 100);
+                const ratePaise = rupeesToPaise(text);
+                if (!ratePaise) return clarifyError("CHECK_PAYMENT");
                 const nextParsed = {
                     ...pendingContext.parsed,
                     items: pendingContext.parsed.items.map((it, idx) => (idx === 0 ? { ...it, ratePaise } : it)),
@@ -790,18 +856,11 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
         }
     }
 
-    const suggestions = [
-        "Ramesh ke naam 500 rupaye udhaar likh do",
-        "Ramesh ne 200 rupaye de diye",
-        "Shyam ko dedh kilo aata aur do kilo cheeni di hai",
-        "50 kilo aata aaya hai 32 rupaye kilo",
-        "Aaj kitni sale hui?",
-        "Aaj kitna profit hua?",
-        "Kaunsa samaan khatam hone wala hai?",
-    ];
+    const suggestions = hi ? ["आज कितनी बिक्री हुई","कम स्टॉक","आज कितना लाभ हुआ"] : ["Aaj kitni sale hui?", "Low stock", "Aaj kitna profit hua?"];
 
     const stateLabel = {
         IDLE: t("Ready", "तैयार"),
+        PREPARING: t("Starting mic…","माइक शुरू हो रहा है…"),
         LISTENING: t("Listening…", "सुन रहा हूँ…"),
         UNDERSTANDING: t("Understanding…", "समझ रहा हूँ…"),
         CLARIFYING: t("Needs info", "जानकारी चाहिए"),
@@ -850,6 +909,7 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
                                 liveRef.current = false;
                                 setLiveMode(false);
                                 stopMic();
+                                setOnlineConsent(false); setInput(""); setMicError(""); setPhase(draft?"DRAFT_READBACK":"IDLE");
                                 setEngineMode((m) => (m === "offline" ? "online" : "offline"));
                             }}
                             title={t("Switch voice engine", "वॉइस इंजन बदलें")}
@@ -866,7 +926,7 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
                         <input
                             type="checkbox"
                             checked={onlineConsent}
-                            onChange={(e) => setOnlineConsent(e.target.checked)}
+                            onChange={(e) => {stopMic();setPhase(draft?"DRAFT_READBACK":"IDLE");setOnlineConsent(e.target.checked)}}
                         />
                         {t(
                             "I consent to send mic audio to my browser's speech service (required for online Hinglish STT).",
@@ -875,7 +935,15 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
                     </label>
                 )}
 
-                <div className="va-messages">
+                {messages.length===1 && <div className="micWelcome">
+                    <button type="button" aria-label={t("Voice input","बोलकर लिखें")} disabled={voskStatus==="loading" || phase==="PREPARING"} className={"orb "+(phase==="LISTENING"?"hot":"")} onClick={()=>{
+                        if(phase==="LISTENING"){liveRef.current=false;setLiveMode(false);stopMic();setPhase("IDLE")}
+                        else startListening(false)
+                    }}>{phase==="LISTENING"?<MicOff size={29}/>:<Mic size={29}/>}</button>
+                    <b>{phase==="PREPARING"?t("Allow mic access, then wait for Listening","माइक की अनुमति दें, फिर बोलें"):phase==="LISTENING"?t("Listening · tap to stop","सुन रहा हूँ · रोकने के लिए दबाएँ"):voskStatus==="loading"?t("Preparing Hindi voice…","आवाज़ तैयार हो रही है…"):t("Tap the mic to speak","बोलने के लिए माइक दबाएँ")}</b>
+                    <small>{engineMode==="offline"?t("Hindi · First use needs a 64 MB voice pack","हिंदी · पहली बार 64 MB वॉइस पैक चाहिए"):t("Online · browser speech service","ऑनलाइन · ब्राउज़र वॉइस सेवा")}</small>
+                </div>}
+                <div className="va-messages" role="log" aria-live="polite">
                     {messages.map((m, i) => (
                         <div key={i} className={"va-bubble " + m.role}>
                             <p>{m.text}</p>
@@ -968,6 +1036,7 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
                                     </div>
                                 )}
                             </dl>
+                            <p className="confirmHint">{t("Check the details, then say “Haan save kar do” or “Cancel”.","जाँचकर “हाँ सेव कर दो” या “रद्द” बोलें।")}</p>
                             <div className="va-draft-actions">
                                 <button className="primary" onClick={confirmDraft}>
                                     <Check size={17} /> {t("Confirm & Save", "हाँ, सेव करें")}
@@ -991,13 +1060,13 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
 
                 {micError && <p className="va-error">{micError}</p>}
 
-                <div className="va-chips">
-                    {suggestions.slice(0, 4).map((s) => (
+                {!draft && !choices.length && messages.length===1 && <div className="va-chips">
+                    {suggestions.map((s) => (
                         <button key={s} onClick={() => handleUtterance(s)}>
                             {s}
                         </button>
                     ))}
-                </div>
+                </div>}
 
                 <form
                     className="va-input-bar"
@@ -1010,7 +1079,7 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
                     }}
                 >
                     <button
-                        type="button"
+                        type="button" disabled={voskStatus==="loading" || phase==="PREPARING"}
                         className={"va-mic-btn " + (phase === "LISTENING" ? "active" : "")}
                         onClick={phase === "LISTENING" ? () => { liveRef.current = false; setLiveMode(false); stopMic(); setPhase(draft ? "DRAFT_READBACK" : "IDLE"); } : () => startListening(false)}
                         aria-label={phase === "LISTENING" ? t("Stop listening", "रोकें") : t("Speak", "बोलें")}
@@ -1020,7 +1089,7 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
                     <input
                         value={input}
                         onChange={(e) => setInput(e.target.value)}
-                        placeholder={t("Speak or type in Hindi / Hinglish…", "हिंदी या हिंग्लिश में बोलें या लिखें…")}
+                        placeholder={t("Type here…", "हिंदी या हिंग्लिश में बोलें या लिखें…")}
                         autoComplete="off"
                     />
                     <button type="submit" className="primary va-send" disabled={!input.trim()} aria-label={t("Send", "भेजें")}>

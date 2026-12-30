@@ -86,3 +86,13 @@
 {"suite":"pwa-save","area":"urban","id":"pending-overlap","expected":"CHECK_PAYMENT"}
 {"suite":"pwa-save","area":"rural","id":"reversal-no-approval","expected":false}
 {"suite":"pwa-save","area":"urban","id":"purchase-abort","expected":380000}
+{"suite":"nlu","id":"rural-negated-vasooli","area":"rural","text":"Ramesh Kumar ne 100 rupaye nahi diye","intent":"CANCEL_TRANSACTION"}
+{"suite":"nlu","id":"rural-stop-udhaar","area":"rural","text":"रमेश के नाम ५०० रुपये उधार मत लिख दो","intent":"CANCEL_TRANSACTION"}
+{"suite":"nlu","id":"rural-exact-paise","area":"rural","text":"Ramesh ke naam 50.99 rupaye udhaar likh do","intent":"ADD_CREDIT","amountPaise":5099}
+{"suite":"nlu","id":"urban-invalid-precision","area":"urban","text":"Ramesh ke naam 50.999 rupaye udhaar likh do","intent":"UNKNOWN"}
+{"suite":"nlu","id":"urban-phonepe-pending","area":"urban","text":"Ramesh Kumar ne 100 rupaye PhonePe se de diye","intent":"RECORD_REPAYMENT","cashPaise":0,"upiPaise":10000,"upiStatus":"PENDING"}
+{"suite":"nlu","id":"urban-split-sale","area":"urban","text":"Shyam ko 2 kg aata diya 50 cash 30 UPI mila","intent":"RECORD_SALE","cashPaise":5000,"upiPaise":3000,"upiStatus":"PENDING"}
+{"suite":"backup","id":"offline-queue","area":"rural","expected":"PENDING"}
+{"suite":"backup","id":"wrong-recovery-key","area":"urban","expected":"REJECT"}
+{"suite":"backup","id":"inconsistent-sale","area":"urban","expected":"REJECT"}
+{"suite":"nlu","id":"spoken-balance-without-ka","area":"rural","text":"रमेश कितना बाकी है","intent":"CHECK_BALANCE","customer":"रमेश"}

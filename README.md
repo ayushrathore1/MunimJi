@@ -4,13 +4,29 @@
 
 [**Open MunimJi Web PWA ↗**](https://munimji-one.vercel.app/) · [Sample UI preview (`#preview`)](https://munimji-one.vercel.app/#preview) · [Web source](web/)
 
-**MunimJi** is an installable, offline-first Web PWA for Indian kirana shops — no ZIP download, Java install, or CMD launcher required. On first open, choose **Start Empty Real Shop** (clean persistent IndexedDB ledger) or **Start with Sample Kirana** (editable local demo).
+**MunimJi** is an installable, offline-first Web PWA for Indian kirana shops — no ZIP download, Java install, or CMD launcher required. On first open, choose **Set up my shop** (clean persistent IndexedDB ledger) or **Explore demo shop** (editable local demo).
 
-- **Offline-first & persistent:** Service Worker caches the app shell; voice & spelling models cache on demand once loaded. Financial data stays locally in IndexedDB with JSON backup export and validated restore.
+- **Offline-first & persistent:** Service Worker caches the app shell; voice & spelling models cache on demand once loaded. IndexedDB holds the working ledger. Export encrypted .mji files and review a restore before replacing the local shop. Supabase uploads require a configured deployment, sign-in and explicit opt-in.
 - **Voice-driven transactions:** Tap **Ask MunimJi** to speak or type Hindi/Hinglish commands (e.g., *"Ramesh ke naam 500 rupaye udhaar likh do"*, *"500 nahi 50 rupaye"*, *"Haan, save kar do"*, *"Ramesh ne 200 rupaye de diye"*, *"Aaj kitni sale hui?"*). Uses offline **Vosk + Silero VAD** with dynamic shop-specific grammar by default (`AudioWorkletNode`, RAM-only audio); online browser recognition requires explicit opt-in consent.
 - **Accounting safety:** Integer-paise (`Long`/`BigInt`) arithmetic, confirm-before-commit drafts, pending UPI isolation, explicitly confirmed reversals, and local audit history. Repayments never inflate sales revenue.
 - **Browser pilot** · Use a trusted browser profile. Reversal confirmation asks for approval without authenticating the operator. Anyone with access to that profile can view and edit entries. Keep private backups before clearing site data.
 - **Legacy desktop pilot:** Kept under [desktop/](desktop/) as a reference only until Android/sync phases complete.
+
+## Back up your shop
+
+Open Settings, generate a recovery key and keep it separately from the file. Re-enter it to unlock backup actions, then choose **Save encrypted file**. Verify a test restore on a separate browser profile. Choose **Restore a backup** on the welcome screen or use Settings. A replacement clears the previous shop only in the final database transaction, after confirmation. Save an independent copy first. Legacy JSON can be imported, but its provenance cannot be verified.
+
+The recovery key cannot be reset by email. Local IndexedDB remains readable to anyone using your browser profile. Locking backups clears this tab's key and login. It does not lock the local shop.
+
+### Supabase pilot setup
+
+1. Use a dedicated Supabase project. Apply [the private storage migration](supabase/migrations/202612300001_private_khata.sql) once. It creates an owner-scoped bucket with Postgres RLS. Review existing policies before enabling it.
+2. Enable email authentication, configure SMTP and use the numeric <code>{{ .Token }}</code> in both confirmation and magic-link templates. Restrict sign-ups to invited pilot accounts and enforce rate limits before launch.
+3. Build with <code>MUNIMJI_SUPABASE_URL</code> and <code>MUNIMJI_SUPABASE_KEY</code> set to the project HTTPS URL and **publishable** key. Never put a secret or service-role key in a web build. Without configuration the cloud controls stay off.
+4. Verify with two separate test accounts. Check that the other account cannot list or download the first account's encrypted file. Check offline edits, retry, wrong-key rejection, and a restore on a second device before using real records.
+5. Optional backup runs every five minutes for changed revisions and on reconnect while this tab is unlocked and the access token valid. Re-authenticate after expiry. The pilot sends compressed full snapshots, shows the latest 50 files and has no automated pruning. Monitor usage. This is single-device backup, with no concurrent device sync or automatic restore.
+
+Run <code>npm --prefix web test</code> and build, then run <code>python web/test/backup_browser.py</code>, <code>python web/test/storage_browser.py</code> and <code>python web/test/pwa_browser.py</code>. The storage suite simulates remote retry and verifies the race where a sale changes before upload acknowledgement. Live provider access is a separate test.
 
 ## Private laptop pilot (legacy reference)
 

@@ -57,3 +57,9 @@
 **Choice** · Allocate a stable ID per preview, validate amounts and current data at save time, and explicitly abort failed IndexedDB transactions. Ask before reversing. Use local reply voices only.
 **Alternatives** · Disabling the button alone leaves concurrent callbacks unprotected. An exception between IndexedDB requests can leave earlier writes in place.
 **Revisit** · Add authenticated owner access before use on shared devices. Run web/test/storage_browser.py alongside the PWA browser tests.
+
+# 011 · Voice-first PWA and encrypted recovery pilot
+**Date** · 2026-12-30
+**Choice** · Keep IndexedDB authoritative. Add a coalescing revision in the same transaction, authenticated compressed AES-GCM snapshots, local file recovery and optional Supabase private storage with per-owner RLS. Verify downloaded bytes by decrypting and comparing ledger payloads. Ask for explicit save words or a tap and keep UPI claims pending.
+**Alternatives** · A second writable ledger risks divergence. Agora offers limited trial minutes followed by usage pricing, so offline Vosk with Silero stays the default. Responsive navigation uses the existing Lucide icons and original shop illustration with patterns from Android adaptive navigation and shadcn/ui.
+**Revisit** · Gate a broad rollout on live two-account isolation, quotas, retention, incremental uploads, entitlement checks, owner authentication and noisy-shop testing on physical devices. Re-measure RAM, latency, power and recognition before selecting any online model.

@@ -35,7 +35,9 @@ function reqPromise(req) {
     });
 }
 
-function txDone(tx) {
+// Coalesce pending writes to one revision in the same transaction as the ledger.
+function txDone(tx, mark = true) {
+    if (mark) tx.objectStore("meta").put({id:"outbox", revision:uid()});
     return new Promise((resolve, reject) => {
         tx.oncomplete = () => resolve();
         tx.onerror = () => reject(tx.error);
@@ -52,21 +54,23 @@ export async function requestPersistentStorage() {
     return false;
 }
 
-export async function loadShopState() {
+export async function loadShopState(withRevision = false) {
     const db = await openDB();
     try {
         const tx = db.transaction(STORES, "readonly");
-        const [meta, customers, suppliers, products, transactions, auditLogs] = await Promise.all([
+        const [meta, customers, suppliers, products, transactions, auditLogs, outbox] = await Promise.all([
             reqPromise(tx.objectStore("meta").get("profile")),
             reqPromise(tx.objectStore("customers").getAll()),
             reqPromise(tx.objectStore("suppliers").getAll()),
             reqPromise(tx.objectStore("products").getAll()),
             reqPromise(tx.objectStore("transactions").getAll()),
             reqPromise(tx.objectStore("auditLogs").getAll()),
+            reqPromise(tx.objectStore("meta").get("outbox")),
         ]);
         transactions.sort((a, b) => b.createdAtMillis - a.createdAtMillis);
         auditLogs.sort((a, b) => b.timestampMillis - a.timestampMillis);
         return {
+            ...(withRevision ? {revision:outbox?.revision} : {}),
             profile: meta || null,
             customers,
             suppliers,
@@ -169,7 +173,7 @@ export async function seedSampleKirana(profile) {
 export async function commitCustomer(customer) {
     const db = await openDB();
     try {
-        const tx = db.transaction(["customers", "auditLogs"], "readwrite");
+        const tx = db.transaction(["customers", "auditLogs", "meta"], "readwrite");
         const row = {
             id: uid(),
             name: customer.name.trim(),
@@ -200,7 +204,7 @@ export async function commitCustomer(customer) {
 export async function commitProduct(product) {
     const db = await openDB();
     try {
-        const tx = db.transaction(["products", "auditLogs"], "readwrite");
+        const tx = db.transaction(["products", "auditLogs", "meta"], "readwrite");
         const row = {
             id: product.id || uid(),
             name: product.name.trim(),
@@ -549,7 +553,7 @@ export async function reverseTransaction(originalTxId, approval) {
 export async function updateCustomer(id, patch) {
     const db = await openDB();
     try {
-        const tx = db.transaction(["customers", "auditLogs"], "readwrite");
+        const tx = db.transaction(["customers", "auditLogs", "meta"], "readwrite");
         const store = tx.objectStore("customers");
         const existing = await reqPromise(store.get(id));
         if (!existing) throw new Error("MISSING_CUSTOMER");
@@ -581,7 +585,7 @@ export async function updateCustomer(id, patch) {
 export async function updateSupplier(id, patch) {
     const db = await openDB();
     try {
-        const tx = db.transaction(["suppliers", "auditLogs"], "readwrite");
+        const tx = db.transaction(["suppliers", "auditLogs", "meta"], "readwrite");
         const store = tx.objectStore("suppliers");
         const existing = await reqPromise(store.get(id));
         if (!existing) throw new Error("CHECK_SUPPLIER");
@@ -609,7 +613,7 @@ export async function updateSupplier(id, patch) {
     }
 }
 
-export async function restoreBackup(jsonText) {
+export function validateBackup(jsonText) {
     let data;
     try {
         data = JSON.parse(jsonText);
@@ -643,10 +647,67 @@ export async function restoreBackup(jsonText) {
         if (p.valuePaise != null) nonnegative(p.valuePaise);
     }
     for (const vendor of data.suppliers) nonnegative(vendor.duePaise);
+    const check = ok => { if (!ok) throw new Error("INCONSISTENT_BACKUP"); };
+    const ids = rows => new Map(rows.map(r => [r.id, r]));
+    const customers = ids(data.customers), suppliers = ids(data.suppliers);
+    const products = ids(data.products), entries = ids(data.transactions);
+    const reversed = new Set();
+    check(typeof data.profile.name === "string" && data.profile.name.trim());
+    for (const row of [...customers.values(), ...suppliers.values(), ...products.values()]) {
+        check(typeof row.name === "string" && row.name.trim());
+        for (const key of ["aliases","phone","locality"]) check(row[key] == null || typeof row[key] === "string");
+    }
+    for (const r of entries.values()) {
+        check(Array.isArray(r.items) && typeof r.partyName === "string" && Number.isSafeInteger(r.createdAtMillis));
+        if (r.type === "REVERSAL") continue;
+        check(["SALE","PURCHASE","PAYMENT","SUPPLIER_PAY"].includes(r.type));
+        const cash = nonnegative(r.cashPaise), pending = nonnegative(r.pendingUpiPaise);
+        const sales = nonnegative(r.salesPaise);
+        check(r.upiStatus === (pending ? "PENDING" : "NA"));
+        if (r.customerId != null) check(customers.has(r.customerId));
+        if (r.type === "PURCHASE" || r.type === "SUPPLIER_PAY") check(suppliers.has(r.supplierId) && !pending);
+        if (r.type !== "SALE") check(sales === 0);
+        if (r.type === "SALE") {
+            check(sales > 0 && cash + pending <= sales && (r.customerId || cash === sales));
+            if (!r.items.length) check(r.note === "Direct udhaar" && !cash && !pending);
+        }
+        if (r.type === "PURCHASE") check(nonnegative(r.billPaise) >= cash && r.items.length);
+        if (r.type === "PAYMENT") check(r.customerId && cash + pending > 0 && !r.items.length);
+        if (r.type === "SUPPLIER_PAY") check(cash > 0 && !r.items.length);
+        let sum = 0, cost = 0;
+        for (const line of r.items) {
+            const product = products.get(line.productId);
+            check(product && product.basis === line.basis && nonnegative(line.quantityBase));
+            const rate = nonnegative(r.type === "SALE" ? line.unitPricePaise : line.ratePaise);
+            check(rate && proportional(rate, line.quantityBase, Number(UNIT_BASIS[line.basis])) === line.totalPaise);
+            sum = nonnegative(sum + line.totalPaise);
+            if (r.type === "SALE" && line.costPaise != null) cost = nonnegative(cost + line.costPaise);
+        }
+        if (r.items.length) check(sum === (r.type === "SALE" ? sales : r.billPaise));
+        if (r.costPaise != null) check(r.costPaise === cost);
+        if (r.reversedBy) {
+            const x = entries.get(r.reversedBy);
+            check(!reversed.has(r.reversedBy) && x?.type === "REVERSAL" && !x.reversedBy &&
+                ["SALE","PAYMENT"].includes(r.type) && x.customerId === r.customerId && !x.items.length &&
+                x.cashPaise === -cash && x.salesPaise === -sales && x.pendingUpiPaise === -pending);
+            reversed.add(x.id);
+        }
+    }
+    for (const r of entries.values()) if (r.type === "REVERSAL") check(reversed.has(r.id));
+    for (const a of data.auditLogs) check(typeof a.action === "string" && Number.isSafeInteger(a.timestampMillis));
+    return data;
+}
+
+export async function restoreBackup(jsonText, expectedRevision) {
+    const data = validateBackup(jsonText);
     const db = await openDB();
     let tx;
     try {
         tx = db.transaction(STORES, "readwrite");
+        if (expectedRevision !== undefined) {
+            const current = await reqPromise(tx.objectStore("meta").get("outbox"));
+            if ((current?.revision ?? null) !== expectedRevision) throw new Error("SHOP_CHANGED");
+        }
         for (const name of STORES) tx.objectStore(name).clear();
         if (data.profile) tx.objectStore("meta").put({ ...data.profile, id: "profile" });
         for (const c of data.customers) if (c.id) tx.objectStore("customers").put(c);
@@ -687,7 +748,7 @@ export async function clearShopData() {
     try {
         const tx = db.transaction(STORES, "readwrite");
         for (const name of STORES) tx.objectStore(name).clear();
-        await txDone(tx);
+        await txDone(tx, false);
     } finally {
         db.close();
     }
@@ -788,4 +849,36 @@ export function computeMetrics(state) {
         grossProfitToday: profitComplete ? grossProfitToday : null,
         lowStock,
     };
+}
+
+// Existing shops may predate the outbox. Initialize once without rewriting their ledger.
+export async function ensureOutbox() {
+    const db = await openDB();
+    try {
+        const tx=db.transaction("meta","readwrite");
+        const store=tx.objectStore("meta");
+        const [profile,pending]=await Promise.all([reqPromise(store.get("profile")),reqPromise(store.get("outbox"))]);
+        if (!profile) throw Error("MISSING_SHOP");
+        await txDone(tx,!pending);
+    } finally {db.close();}
+}
+
+export async function backupStatus() {
+    const db = await openDB();
+    try {
+        return (await reqPromise(db.transaction("meta").objectStore("meta").get("outbox"))) ?? null;
+    } finally { db.close(); }
+}
+
+export async function markVerified(revision, owner) {
+    const db = await openDB();
+    try {
+        const tx = db.transaction("meta","readwrite");
+        const store = tx.objectStore("meta");
+        const pending = await reqPromise(store.get("outbox"));
+        if (!pending || pending.revision !== revision) return false;
+        store.put({...pending, verified: Date.now(), owner});
+        await txDone(tx,false);
+        return true;
+    } finally { db.close(); }
 }

@@ -38,13 +38,15 @@ import {
     reverseTransaction,
     computeMetrics,
     computePeriodMetrics,
-    exportBackup,
-    restoreBackup,
+
     clearShopData,
     requestPersistentStorage,
 } from "./storage.js";
 import { formatPaise, formatBaseQty, rupeesToPaise, baseQuantity, previewSale, previewRepayment, proportional, UNIT_BASIS } from "./pwaLedger.js";
 import { VoiceAssistant } from "./VoiceAssistant.jsx";
+import { Shop } from "./Art.jsx";
+import { Backup } from "./Backup.jsx";
+import { AudioLines, ArrowRight, ArrowLeft, CheckCheck, ShoppingCart, ChevronRight } from "lucide-react";
 import "./pwa.css";
 
 const NAV = [
@@ -69,6 +71,7 @@ export function PwaShop() {
     const [formModal, setFormModal] = useState(null);
     const [search, setSearch] = useState("");
     const [txFilter, setTxFilter] = useState("ALL");
+    const [shown,setShown]=useState(40);
     const [reportDays, setReportDays] = useState(1);
 
     const t = (en, h) => (hi ? h : en);
@@ -107,6 +110,23 @@ export function PwaShop() {
         document.documentElement.lang = hi ? "hi" : "en";
     }, [hi]);
 
+    useEffect(() => {
+        setSearch("");
+        setShown(40);
+        window.scrollTo(0,0);
+    },[page]);
+
+    useEffect(() => {
+        function close(e) {
+            if(e.key !== "Escape") return;
+            if(voiceOpen) setVoiceOpen(false);
+            else if(formModal) setFormModal(null);
+            else setMenu(false);
+        }
+        window.addEventListener("keydown",close);
+        return ()=>window.removeEventListener("keydown",close);
+    },[voiceOpen,formModal,menu]);
+
     if (!state) {
         return <div className="pwa-onboard"><div className="pwa-onboard-card"><p>Loading MunimJi…</p></div></div>;
     }
@@ -116,6 +136,7 @@ export function PwaShop() {
             <Onboarding
                 hi={hi}
                 setHi={setHi}
+                refresh={refresh}
                 onStart={async (profile, loadSample) => {
                     if (loadSample) {
                         await seedSampleKirana(profile);
@@ -129,6 +150,7 @@ export function PwaShop() {
     }
 
     const metrics = computeMetrics(state);
+    const matchingRows = page==="transactions" ? state.transactions.filter(r=>txFilter==="ALL"||r.type===txFilter) : [];
     const lowStockCount = metrics.lowStock.length;
 
     async function toggleLanguage() {
@@ -157,18 +179,6 @@ export function PwaShop() {
         }
     }
 
-    async function handleExport() {
-        const json = await exportBackup();
-        const blob = new Blob([json], { type: "application/json" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `munimji-backup-${new Date().toISOString().slice(0, 10)}.json`;
-        a.click();
-        URL.revokeObjectURL(url);
-        notify(t("Backup downloaded.", "बैकअप डाउनलोड हो गया।"));
-    }
-
     async function handleInstall() {
         if (!installEvent) return;
         installEvent.prompt();
@@ -177,7 +187,7 @@ export function PwaShop() {
     }
 
     return (
-        <div className={"shell " + (hi ? "hindi" : "")}>
+        <div className={"shell kirana " + (hi ? "hindi" : "")}>
             {menu && <button className="overlay" onClick={() => setMenu(false)} aria-label="Close menu" />}
             <aside className={menu ? "open" : ""}>
                 <div className="brand">
@@ -205,7 +215,7 @@ export function PwaShop() {
                     {NAV.map(([id, en, h, Icon]) => (
                         <button
                             key={id}
-                            className={"link " + (page === id ? "selected" : "")}
+                            aria-current={page===id ? "page":undefined} className={"link " + (page === id ? "selected" : "")}
                             onClick={() => {
                                 setPage(id);
                                 setMenu(false);
@@ -239,6 +249,7 @@ export function PwaShop() {
                     <b className="mobile mini">
                         Munim<span>Ji</span>
                     </b>
+                    <strong className="pageName">{NAV.find(n=>n[0]===page)[hi?2:1]}</strong>
                     <span className={"pwa-badge " + (online ? "" : "offline")}>
                         {online ? <Wifi size={14} /> : <WifiOff size={14} />}
                         {online ? t("Saved on device", "डिवाइस पर सुरक्षित") : t("Offline · Works", "ऑफ़लाइन · चालू")}
@@ -249,10 +260,11 @@ export function PwaShop() {
                             <Download size={14} /> {t("Install App", "ऐप इंस्टॉल करें")}
                         </button>
                     )}
-                    <button className="lang" onClick={toggleLanguage}>
+                    <button title={t("Switch to Hindi","Switch to English")} className="lang" onClick={toggleLanguage}>
                         <Languages size={18} />
-                        {hi ? "हिंदी" : "English"}
+                        {hi ? "English" : "हिंदी"}
                     </button>
+                    <button className="owner" aria-label={t("Open settings","सेटिंग्स खोलें")} onClick={()=>setPage("settings")}>{state.profile.ownerName?.slice(0,1) || "M"}</button>
                 </header>
 
                 <main data-page={page}>
@@ -260,52 +272,47 @@ export function PwaShop() {
 
                     {page === "home" && (
                         <>
-                            <section className="hero" style={{ gridTemplateColumns: "1fr", padding: 24 }}>
-                                <div className="welcome">
-                                    <div className="date">
-                                        {new Date().toLocaleDateString(hi ? "hi-IN" : "en-IN", {
-                                            weekday: "long",
-                                            day: "numeric",
-                                            month: "long",
-                                            year: "numeric",
-                                        })}
-                                    </div>
-                                    <h1>
-                                        {t("Namaste", "नमस्ते")}, {state.profile.ownerName}!
-                                    </h1>
-                                    <div className="actions">
-                                        <button className="primary" onClick={() => setVoiceOpen(true)}>
-                                            <Mic /> {t("Ask MunimJi (Voice)", "बोलकर हिसाब लिखें")}
-                                        </button>
-                                        <button className="secondary" onClick={() => setFormModal({ kind: "sale" })}>
-                                            <Plus /> {t("New sale", "नई बिक्री")}
-                                        </button>
-                                        <button className="secondary" onClick={() => setFormModal({ kind: "repay" })}>
-                                            <Wallet /> {t("Collect udhaar", "वसूली")}
-                                        </button>
-                                    </div>
-                                </div>
+                            <div className="greeting">
+                                <h1>{t("Namaste","नमस्ते")}, {state.profile.ownerName?.split(" ")[0] || state.profile.name}!</h1>
+                                <span>{new Date().toLocaleDateString(hi?"hi-IN":"en-IN",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</span>
+                            </div>
+                            <button className="voiceBanner" onClick={()=>setVoiceOpen(true)}>
+                                <span className="heroText">
+                                    <span className="eyebrow"><AudioLines size={17}/> {t("VOICE ASSISTANT","वॉइस असिस्टेंट")}</span>
+                                    <strong>{t("Ask MunimJi","मुनीमजी से पूछें")}</strong>
+                                    <span>{t("“Ramesh ke naam ₹500 udhaar likh do”","“रमेश के नाम ₹500 उधार लिख दो”")}</span>
+                                </span>
+                                <span className="soundscape" aria-hidden="true"><Wave/><span className="orb"><Mic size={34}/></span><Wave/></span>
+                            </button>
+                            <section className="shortcuts" aria-label={t("Quick actions","जल्दी करें")}>
+                                {[[ShoppingCart,"New sale","नई बिक्री","sale"],[Wallet,"Collect udhaar","वसूली","repay"],[Truck,"Buy stock","खरीद","purchase"],[Package,"Add item","सामान जोड़ें","product"]].map(([Icon,en,h,kind])=>
+                                    <button key={kind} onClick={()=>{
+                                        if((kind==="sale"||kind==="purchase")&&!state.products.length) {
+                                            notify(t("Add your first item to start billing.","पहले सामान जोड़ें।"));setFormModal({kind:"product"});return;
+                                        }
+                                        if(kind==="repay"&&!state.customers.length){setFormModal({kind:"customer"});return}
+                                        setFormModal({kind});
+                                    }}><Icon size={19}/>{t(en,h)}<ChevronRight size={15}/></button>)}
                             </section>
-
                             <section className="metrics">
                                 <div className="metric panel green">
                                     <div><span className="tile"><ShoppingBag /></span>{t("Today's sales", "आज की बिक्री")}</div>
                                     <strong>{formatPaise(metrics.salesToday)}</strong>
-                                    <small>{t("Calculated from real bills", "असली बिल से")}</small>
+                                    <small>{t("From sales only", "केवल बिक्री से")}</small>
                                 </div>
                                 <div className="metric panel blue">
-                                    <div><span className="tile"><Wallet /></span>{t("Cash received today", "आज नकद मिला")}</div>
+                                    <div><span className="tile"><Wallet /></span>{t("Cash received", "आज नकद मिला")}</div>
                                     <strong>{formatPaise(metrics.cashToday)}</strong>
                                     <small>{t("Repayments", "वसूली")}: {formatPaise(metrics.repaymentsToday)}</small>
                                 </div>
                                 <div className="metric panel orange">
-                                    <div><span className="tile"><NotebookText /></span>{t("Total customer udhaar", "कुल ग्राहक बकाया")}</div>
+                                    <div><span className="tile"><NotebookText /></span>{t("Total udhaar", "कुल ग्राहक बकाया")}</div>
                                     <strong>{formatPaise(metrics.udhaarTotal)}</strong>
                                     <small>{metrics.pendingUpiTotal > 0 ? `${t("UPI pending", "यूपीआई लंबित")}: ${formatPaise(metrics.pendingUpiTotal)}` : t("0 pending UPI", "कोई यूपीआई लंबित नहीं")}</small>
                                 </div>
                                 <div className="metric panel purple">
                                     <div><span className="tile"><Boxes /></span>{t("Low stock", "कम स्टॉक")}</div>
-                                    <strong>{lowStockCount} <em>{t("items", "वस्तुएँ")}</em></strong>
+                                    <strong>{lowStockCount} <em>{t(lowStockCount===1?"item":"items", lowStockCount===1?"वस्तु":"वस्तुएँ")}</em></strong>
                                     <small>{t("Supplier due", "सप्लायर बकाया")}: {formatPaise(metrics.supplierDueTotal)}</small>
                                 </div>
                             </section>
@@ -467,17 +474,18 @@ export function PwaShop() {
                                         key={f}
                                         className={txFilter === f ? "primary" : "pwa-pill-btn"}
                                         style={txFilter === f ? { padding: "6px 12px", fontSize: 12 } : {}}
-                                        onClick={() => setTxFilter(f)}
+                                        onClick={() => {setShown(40);setTxFilter(f)}}
                                     >
-                                        {f}
+                                        {({ALL:t("All","सभी"),SALE:t("Sales","बिक्री"),PAYMENT:t("Repayments","वसूली"),PURCHASE:t("Purchases","खरीद"),SUPPLIER_PAY:t("Supplier payments","भुगतान"),REVERSAL:t("Reversals","रद्द")})[f]}
                                     </button>
                                 ))}
                             </div>
                             <TxList
-                                rows={state.transactions.filter((r) => txFilter === "ALL" || r.type === txFilter)}
+                                rows={matchingRows.slice(0,shown)}
                                 hi={hi}
                                 onReverse={requestReversal}
                             />
+                            {shown<matchingRows.length && <button className="secondary" onClick={()=>setShown(shown+40)}>{t("Load more","और देखें")}</button>}
                         </section>
                     )}
 
@@ -532,38 +540,15 @@ export function PwaShop() {
                         );
                     })()}
 
+                    <Backup hi={hi} active={page==="settings"} state={state} refresh={refresh}/>
                     {page === "settings" && (
                         <section className="panel" style={{ display: "grid", gap: 14 }}>
-                            <h1>{t("Settings & Backup", "सेटिंग्स और बैकअप")}</h1>
+                            <h1>{t("Device settings", "सेटिंग्स और बैकअप")}</h1>
                             <div className="pwa-row-actions">
-                                <button className="primary" onClick={handleExport}>
-                                    <Download size={16} /> {t("Export JSON Backup", "बैकअप डाउनलोड करें")}
-                                </button>
-                                <label className="secondary" style={{ cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 6, padding: "10px 14px", borderRadius: 12 }}>
-                                    {t("Restore Backup", "बैकअप रिस्टोर करें")}
-                                    <input
-                                        type="file"
-                                        accept="application/json"
-                                        style={{ display: "none" }}
-                                        onChange={async (e) => {
-                                            const file = e.target.files?.[0];
-                                            if (!file) return;
-                                            try {
-                                                const text = await file.text();
-                                                if (!confirm(t("Replace all local shop data with this backup?", "इस बैकअप से दुकान का सारा स्थानीय डेटा बदलें?"))) return;
-                                                await restoreBackup(text);
-                                                await refresh();
-                                                notify(t("Backup validated & restored.", "बैकअप सफलतापूर्वक रिस्टोर हुआ।"));
-                                            } catch (err) {
-                                                notify(t("Invalid backup file: ", "अमान्य बैकअप फ़ाइल: ") + err.message, true);
-                                            }
-                                            e.target.value = "";
-                                        }}
-                                    />
-                                </label>
                                 <button className="secondary" onClick={toggleLanguage}>
                                     <Languages size={16} /> {hi ? "Switch to English" : "हिंदी में बदलें"}
                                 </button>
+                                {installEvent && <button className="secondary" onClick={handleInstall}><Download size={16}/>{t("Install app","ऐप इंस्टॉल करें")}</button>}
                                 {state.profile.mode === "sample" && <button className="pwa-pill-btn" onClick={async () => {
                                     if (!confirm(t("Reset this sample shop?", "नमूना दुकान रीसेट करें?"))) return;
                                     await seedSampleKirana(state.profile);
@@ -582,8 +567,8 @@ export function PwaShop() {
                             </div>
                             <p className="pwa-muted">
                                 {t(
-                                    "All financial data stays persistently on this device via IndexedDB. Zero paid cloud APIs, zero raw audio saved, zero ZIP launchers.",
-                                    "सारा डेटा इस डिवाइस में सुरक्षित रहता है। कोई पेड API नहीं, कोई आवाज़ रिकॉर्डिंग सेव नहीं।",
+                                    "Entries are stored in this browser. Back up before clearing site data.",
+                                    "साइट डेटा मिटाने से पहले बैकअप लें।",
                                 )}
                             </p>
                         </section>
@@ -591,10 +576,13 @@ export function PwaShop() {
                 </main>
             </div>
 
-            <button className="pwa-fab" onClick={() => setVoiceOpen(true)}>
-                <Mic size={20} /> {t("Ask MunimJi", "बोलकर लिखें")}
-            </button>
-
+            <div className="phoneDock">
+                {[[LayoutDashboard,"Home","होम","home"],[BookOpen,"Khata","खाता","customers"],[Mic,"Speak","बोलें","voice"],[Package,"Stock","स्टॉक","inventory"],[Menu,"More","और","menu"]].map(([Icon,en,h,id])=>
+                   <button key={id} aria-label={id==="voice"?t("Ask MunimJi","बोलें"):undefined} aria-current={id===page?"page":undefined} className={id==="voice"?"pwa-fab":""}
+                    onClick={()=>id==="voice"?setVoiceOpen(true):id==="menu"?setMenu(true):setPage(id)}>
+                       <Icon size={21}/><span>{id==="voice"?t("Ask MunimJi","बोलें"):t(en,h)}</span>
+                   </button>)}
+            </div>
             {voiceOpen && (
                 <VoiceAssistant
                     state={state}
@@ -621,49 +609,64 @@ export function PwaShop() {
     );
 }
 
-function Onboarding({ hi, setHi, onStart }) {
-    const t = (en, h) => (hi ? h : en);
-    const [name, setName] = useState("Sharma Kirana");
-    const [ownerName, setOwnerName] = useState("Aman Sharma");
-    const [location, setLocation] = useState("Jaipur");
+function Wave() {
+    return <span className="waveArt">{[4,9,16,10,5,19,32,24,8,17,48,64,29,15,33,75,95,54,22,41,68,40,15,28,51,31,14,8,19,12,6].map((h,i)=><i key={i} style={{height:h+"%"}}/>)}</span>
+}
 
-    return (
-        <div className="pwa-onboard">
-            <div className="pwa-onboard-card">
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <div className="brand"><span className="brandIcon"><IndianRupee size={20} /></span>Munim<span>Ji</span></div>
-                    <button className="pwa-pill-btn" onClick={() => setHi(!hi)}>{hi ? "English" : "हिंदी"}</button>
-                </div>
-                <h1>{t("Your AI Voice Munim", "आपका AI वॉइस मुनीम")}</h1>
-                <p>
-                    {t(
-                        "Manage sales, customer udhaar, supplier purchases & stock by voice in Hindi or Hinglish — offline-first, directly in your browser. Zero downloads or ZIPs.",
-                        "बिक्री, उधार, सप्लायर और स्टॉक अब हिंदी/हिंग्लिश में बोलकर सँभालें — सीधे ब्राउज़र में, बिना किसी ZIP डाउनलोड के।",
-                    )}
-                </p>
-                <label>{t("Shop Name", "दुकान का नाम")}<input value={name} onChange={(e) => setName(e.target.value)} /></label>
-                <label>{t("Owner Name", "मालिक का नाम")}<input value={ownerName} onChange={(e) => setOwnerName(e.target.value)} /></label>
-                <label>{t("City / Area", "शहर / इलाका")}<input value={location} onChange={(e) => setLocation(e.target.value)} /></label>
-                <div className="pwa-onboard-actions">
-                    <button
-                        className="primary"
-                        onClick={() => onStart({ name: name.trim() || "My Shop", ownerName: ownerName.trim() || "Owner", location: location.trim(), language: hi ? "hi" : "en" }, true)}
-                    >
-                        {t("Start with Sample Kirana (Demo)", "नमूना दुकान से शुरू करें")}
-                    </button>
-                    <button
-                        className="secondary"
-                        onClick={() => onStart({ name: name.trim() || "My Shop", ownerName: ownerName.trim() || "Owner", location: location.trim(), language: hi ? "hi" : "en" }, false)}
-                    >
-                        {t("Start Empty Real Shop", "खाली असली दुकान शुरू करें")}
-                    </button>
-                </div>
-                <p className="pwa-muted" style={{ textAlign: "center" }}>
-                    {t("Saved in this browser · Export a backup before clearing site data", "डेटा इसी ब्राउज़र में है। साइट डेटा मिटाने से पहले बैकअप लें।")}
-                </p>
-            </div>
+function Onboarding({ hi, setHi, onStart, refresh }) {
+    const [recover,setRecover]=useState(false);
+    const t = (en,h)=>hi?h:en;
+    const [form,setForm]=useState(false);
+    const [busy,setBusy]=useState(false);
+    const [error,setError]=useState("");
+    async function start(info,sample) {
+        if(busy)return;
+        setBusy(true);
+        try { await onStart({...info,language:hi?"hi":"en"},sample); }
+        catch {setError(t("Allow browser storage and try again.","ब्राउज़र स्टोरेज की अनुमति दें और फिर कोशिश करें।"));setBusy(false)}
+    }
+    return <div className="intro">
+        <div className="introNav">
+            <div className="brand"><span className="brandIcon"><IndianRupee size={21}/></span>Munim<span>Ji</span></div>
+            <button className="secondary" onClick={()=>setHi(!hi)}><Languages size={18}/>{hi?"English":"हिंदी"}</button>
         </div>
-    );
+        {recover?<div className="kirana recovery"><button className="secondary" onClick={()=>setRecover(false)}><ArrowLeft size={18}/>{t("Back","वापस")}</button>
+            <Backup hi={hi} active refresh={refresh}/></div>:<div className="introWrap">
+            <div className="story">
+                <span className="eyebrow"><AudioLines size={18}/>{t("HINDI + HINGLISH","हिंदी + हिंग्लिश")}</span>
+                <h1 aria-label={t("Your AI Voice Munim","आपका वॉइस मुनीम")}>{t("Your shop,","आपकी दुकान,")}<br/><em>{t("your voice.","आपकी आवाज़।")}</em></h1>
+                <div className="scene"><span className="sun"/><Shop/>
+                    <div className="example"><span><Mic size={18}/></span>{t("“Kitna aata bacha hai?”","“कितना आटा बचा है?”")}</div>
+                    <div className="reply"><CheckCheck size={18}/>{t("12 kg in stock","12 किलो बाकी है")}</div>
+                </div>
+            </div>
+            <div className="startPanel">
+                {form ? <form className="pwa-form" onSubmit={e=>{
+                    e.preventDefault();
+                    const fd=Object.fromEntries(new FormData(e.currentTarget));
+                    for(const k in fd) fd[k]=fd[k].trim();
+                    if(!fd.name||!fd.ownerName)return setError(t("Enter both names.","दोनों नाम लिखें।"));
+                    start(fd,false);
+                }}>
+                    <button type="button" className="textBtn" onClick={()=>{setForm(false);setError("")}}><ArrowLeft size={16}/> {t("Back","वापस")}</button>
+                    <h2>{t("Set up your shop","दुकान शुरू करें")}</h2>
+                    <label>{t("Shop name","दुकान का नाम")}<input name="name" required maxLength="60" placeholder="Sharma Kirana"/></label>
+                    <label>{t("Owner name","मालिक का नाम")}<input name="ownerName" required maxLength="60" placeholder="Aman Sharma"/></label>
+                    <label>{t("Area (optional)","इलाका (वैकल्पिक)")}<input name="location" maxLength="60" placeholder="Jaipur"/></label>
+                    <button className="primary" disabled={busy}>{t("Create empty shop","खाली दुकान बनाएँ")}<ArrowRight size={18}/></button>
+                </form> : <>
+                    <div className="introMic"><Wave/><span><Mic size={29}/></span><Wave/></div>
+                    <h2>{t("Welcome to MunimJi","मुनीमजी में स्वागत है")}</h2>
+                    <p>{t("Speak to record a sale, check stock or collect udhaar. Review every entry before saving.","बोलकर बिक्री लिखें, स्टॉक जानें और उधार वसूलें। सेव करने से पहले हर एंट्री जाँचें।")}</p>
+                    <button className="primary" aria-label={t("Start Empty Real Shop","खाली असली दुकान शुरू करें")} onClick={()=>setForm(true)}><Store size={19}/>{t("Set up my shop","अपनी दुकान बनाएँ")}<ArrowRight size={18}/></button>
+                    <button className="secondary" disabled={busy} aria-label={t("Start with Sample Kirana (Demo)","नमूना दुकान से शुरू करें")} onClick={()=>start({name:"Sharma Kirana",ownerName:"Aman Sharma",location:"Jaipur"},true)}><ShoppingBag size={18}/>{t("Explore demo shop","डेमो दुकान देखें")}</button>
+                </>}
+                {!form && <button className="textBtn" onClick={()=>setRecover(true)}>{t("Restore a backup","बैकअप से वापस लाएँ")}</button>}
+                {error && <p role="alert">{error}</p>}
+                <small><ShieldCheck size={16}/>{t("Saved on this device · Works offline","इसी डिवाइस पर सेव · ऑफ़लाइन भी")}</small>
+            </div>
+        </div>}
+    </div>
 }
 
 function TxList({ rows, hi, onReverse }) {
@@ -672,13 +675,13 @@ function TxList({ rows, hi, onReverse }) {
     return (
         <div className="transactions">
             {rows.map((r) => (
-                <div className="row" key={r.id}>
+                <div className="row" key={r.id}><span className="avatar">{r.partyName?.slice(0,1)}</span>
                     <span className="desc">
-                        {r.partyName} · {r.type}
-                        <small>{new Date(r.createdAtMillis).toLocaleString("en-IN")}{r.reversedBy ? " · " + t("Reversed", "रद्द") : ""}</small>
+                        {r.partyName}
+                        <small>{({SALE:r.note==="Direct udhaar"?t("Udhaar","उधार"):t("Sale","बिक्री"),PAYMENT:t("Repayment","वसूली"),PURCHASE:t("Purchase","खरीद"),REVERSAL:t("Reversal","रद्द"),SUPPLIER_PAY:t("Paid","भुगतान")})[r.type]} · {new Date(r.createdAtMillis).toLocaleString("en-IN")}{r.reversedBy ? " · " + t("Reversed", "रद्द") : ""}</small>
                     </span>
                     {r.upiStatus === "PENDING" && <span className="chip Credit">{t("UPI pending", "यूपीआई लंबित")}</span>}
-                    <strong>{formatPaise(r.salesPaise || r.billPaise || r.cashPaise)}</strong>
+                    <strong>{formatPaise(r.salesPaise || r.billPaise || (r.cashPaise + r.pendingUpiPaise))}</strong>
                     {!r.reversedBy && ["SALE", "PAYMENT"].includes(r.type) && (
                         <button className="pwa-pill-btn" onClick={() => onReverse(r)} title={t("Reverse entry", "रद्द करें")}>
                             <RotateCcw size={14} />
@@ -707,6 +710,13 @@ function QuickModal({ modal, state, hi, onClose, onDone }) {
         e.preventDefault();
         setErr("");
         const fd = Object.fromEntries(new FormData(e.currentTarget));
+        for (const key of ["cash","upi","paid","opening","cost"]) {
+            if (fd[key] && rupeesToPaise(fd[key]) == null) return setErr(t("Check the amount. Use up to two decimal places.","रकम जाँचें। दशमलव के बाद दो अंक तक लिखें।"));
+        }
+        if (["customer","editCustomer","editSupplier","product"].includes(modal.kind)) {
+            if (!fd.name?.trim()) return setErr(t("Enter a name","नाम लिखें"));
+            if (!window.confirm([t("Confirm these details?","विवरण सही हैं?"),...Object.entries(fd).filter(([,v])=>v).map(([k,v])=>k+" · "+v)].join("\n")))return;
+        }
         try {
             if (modal.kind === "customer") {
                 await commitCustomer({
@@ -739,6 +749,7 @@ function QuickModal({ modal, state, hi, onClose, onDone }) {
                 const stockBase = fd.stock ? baseQuantity(fd.stock, { basis, packSize: Number(fd.packSize) || null }) : 0;
                 const threshold = fd.threshold ? baseQuantity(fd.threshold, { basis, packSize: Number(fd.packSize) || null }) : null;
                 if (!pricePaise || stockBase == null) return setErr(t("Check price and quantity.", "दाम और मात्रा जाँचें।"));
+                if(stockBase > 0 && !costRate) return setErr(t("Enter the opening cost per unit.","पुरानी लागत प्रति इकाई लिखें।"));
                 const valuePaise = stockBase > 0 && costRate > 0 ? proportional(costRate, stockBase, Number(UNIT_BASIS[basis])) : stockBase === 0 ? 0 : null;
                 await commitProduct({
                     name: fd.name,
@@ -821,7 +832,7 @@ function QuickModal({ modal, state, hi, onClose, onDone }) {
         <div className="va-backdrop" role="dialog" aria-modal="true">
             <div className="va-sheet" style={{ maxWidth: 460 }}>
                 <div className="va-head">
-                    <strong>{modal.kind.toUpperCase()}</strong>
+                    <strong>{draft?t("Review entry","एंट्री जाँचें"):({customer:t("Add customer","ग्राहक जोड़ें"),editCustomer:t("Edit customer","ग्राहक बदलें"),editSupplier:t("Edit supplier","सप्लायर बदलें"),product:t("Add item","सामान जोड़ें"),sale:t("New sale","नई बिक्री"),repay:t("Collect udhaar","वसूली"),purchase:t("Buy stock","खरीद"),supplierPay:t("Pay supplier","भुगतान")})[modal.kind]}</strong>
                     <button className="icon" onClick={onClose}><X size={19} /></button>
                 </div>
                 <div style={{ padding: 18 }}>
@@ -829,6 +840,7 @@ function QuickModal({ modal, state, hi, onClose, onDone }) {
                     {draft ? (
                         <div className="va-draft">
                             <dl>
+                                {draft.items?.map((line,i)=><div key={i}><dt>{line.productName} · {formatBaseQty(line.quantityBase,line.basis)}</dt><dd>{formatPaise(line.totalPaise)}</dd></div>)}
                                 {draft.customerName && <div><dt>{t("Customer", "ग्राहक")}</dt><dd>{draft.customerName}</dd></div>}
                                 {draft.supplierName && <div><dt>{t("Supplier", "सप्लायर")}</dt><dd>{draft.supplierName}</dd></div>}
                                 {(draft.salesPaise > 0 || draft.billPaise > 0) && <div><dt>{t("Bill", "बिल")}</dt><dd>{formatPaise(draft.salesPaise || draft.billPaise)}</dd></div>}
@@ -986,7 +998,7 @@ function QuickModal({ modal, state, hi, onClose, onDone }) {
                             {modal.kind === "supplierPay" && (
                                 <label>{t("Cash paid to", "भुगतान")} {modal.supplier.name} (₹)<input name="paid" required /></label>
                             )}
-                            <button className="primary">{t("Review Preview", "प्रीव्यू देखें")}</button>
+                            <button className="primary">{t("Review entry", "प्रीव्यू देखें")}</button>
                         </form>
                     )}
                 </div>

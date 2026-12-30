@@ -150,7 +150,7 @@ private val productAliases =
     )
 
 private val wakePrefix = Regex("""^(?:(?:hello|हेलो|हैलो)\s+)?(?:munim(?:ji)?|मुनीम(?:\s*जी)?)\s*[,।]?\s*""")
-private val punctuation = Regex("""[?.,!।]+""")
+private val punctuation = Regex("""[?,!।]+|\.(?![0-9])""")
 private val whitespace = Regex("""\s+""")
 private val decimalRupees = Regex("""^[0-9]+(?:\.[0-9]{1,2})?$""")
 
@@ -291,16 +291,20 @@ fun parseHinglish(raw: String): ParsedUtterance {
     // 1. Cancel always wins for safety ("Ramesh ko 5 kilo atta... rehne do")
     val cancelPattern =
         Regex(
-            """(^| )(rehne do|rahne do|cancel|ruko|mat karo|chhodo|रहने दो|रद्द|रुको|छोड़ो)( |$)""",
+            """(^| )(rehne do|rahne do|cancel|ruko|mat|मत|ruk jao|chhodo|रहने दो|रद्द|रुको|छोड़ो)( |$)""",
         )
     if (cancelPattern.containsMatchIn(q)) {
         return ParsedUtterance(Intent.CANCEL_TRANSACTION, raw)
     }
 
+    if (Regex("""[0-9]\.[0-9]{3}|[0-9]\.[0-9]+\.|[0-9],[0-9]|(^| )\.[0-9]""").containsMatchIn(normalizeDigits(raw))) {
+        return ParsedUtterance(Intent.UNKNOWN, raw)
+    }
+
     // 2. Explicit confirmation
     val confirmPattern =
         Regex(
-            """^(haan|han|ha|yes|ok|okay|theek hai|thik hai|save kar do|likh do|haan save kar do|haan likh do|हाँ|हां|सेव कर दो|लिख दो|ठीक है|हाँ सेव कर दो|हाँ लिख दो)$""",
+            """^(save kar do|haan save kar do|haan likh do|yes save|confirm and save|सेव कर दो|हाँ सेव कर दो|हां सेव कर दो|हाँ लिख दो)$""",
         )
     if (confirmPattern.matches(q)) {
         return ParsedUtterance(Intent.CONFIRM, raw)
@@ -316,6 +320,10 @@ fun parseHinglish(raw: String): ParsedUtterance {
         if (oldP != null && newP != null) {
             return ParsedUtterance(Intent.CORRECT_TRANSACTION, raw, oldAmountPaise = oldP, newAmountPaise = newP)
         }
+    }
+
+    if (Regex("""(^| )(nahi|nahin|नहीं|नही|no)( |$)""").containsMatchIn(q)) {
+        return ParsedUtterance(Intent.CANCEL_TRANSACTION, raw)
     }
 
     // 4. Create customer ("Naya grahak jodo Suresh Azad Nagar")
@@ -353,8 +361,10 @@ fun parseHinglish(raw: String): ParsedUtterance {
 
     // 6. Split Cash + UPI repayment / claim ("200 cash aur 300 UPI mila hai")
     val cashMatch = Regex("""([0-9]+(?:\.[0-9]{1,2})?)\s*(?:rupaye|rs|रुपये|₹)?\s*(?:cash|nakad|नकद)""").find(q)
-    val upiMatch = Regex("""([0-9]+(?:\.[0-9]{1,2})?)\s*(?:rupaye|rs|रुपये|₹)?\s*(?:upi|यूपीआई|online|ऑनलाइन)""").find(q)
-    if (cashMatch != null && upiMatch != null && Regex("""(mila|mile|diye|diya|payment|paid|मिला|मिले|दिए|दिया)""").containsMatchIn(q)) {
+    val channels = "upi|यूपीआई|online|ऑनलाइन|phone ?pe|paytm|gpay|google pay|फोनपे|पेटीएम|गूगल पे"
+    val upiMatch = Regex("""([0-9]+(?:\.[0-9]{1,2})?)\s*(?:rupaye|rs|रुपये|₹)?\s*(?:$channels)""").find(q)
+    val isPayment = Regex("""(mila|mile|diye|diya|payment|paid|मिला|मिले|दिए|दिया)""").containsMatchIn(q)
+    if (cashMatch != null && upiMatch != null && extractItems(q, null).isEmpty() && isPayment) {
         val cashP = rupeesToPaise(cashMatch.groupValues[1])
         val upiP = rupeesToPaise(upiMatch.groupValues[1])
         if (cashP != null && upiP != null) {
@@ -392,7 +402,7 @@ fun parseHinglish(raw: String): ParsedUtterance {
         Regex("""(udhar|udhaar|baki|baaki|bakaya|paisa|paise|khata|balance|उधार|बाकी|बकाया|पैसा|खाता)""").containsMatchIn(q)
     ) {
         val cust =
-            Regex("""^(?:ab\s+|अब\s+)?(.+?)\s+(?:ka|ke|ki|का|के|की)\s+""")
+            Regex("""^(?:ab\s+|अब\s+)?(.+?)\s+(?:(?:ka|ke|ki|का|के|की)\s+|(?=kitna|kitni|kitne|कितना|कितनी|कितने))""")
                 .find(q)
                 ?.groupValues
                 ?.get(1)

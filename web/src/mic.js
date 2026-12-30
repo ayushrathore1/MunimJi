@@ -33,6 +33,12 @@ export function buildShopGrammar(state = {}) {
     const phrases = new Set([
         "हेलो मुनीम जी",
         "हाँ",
+        "मत लिखो",
+        "नहीं दिए",
+        "फोनपे",
+        "गूगल पे",
+        "नकद",
+        "यूपीआई",
         "हाँ सेव कर दो",
         "सेव कर दो",
         "लिख दो",
@@ -182,7 +188,7 @@ export async function loadHindi(signal) {
 }
 
 // One turn owns one stream. Cancel also covers a permission prompt resolved after closing.
-export function listen({ model, newTurn }, { answer, error, started, customGrammar = demoGrammar, openVocab = false }) {
+export function listen({ model, newTurn }, { answer, error, started, level, customGrammar = demoGrammar, openVocab = false }) {
     const ctx = new AudioContext({ sampleRate: 16000 });
     let stream,
         node,
@@ -192,6 +198,15 @@ export function listen({ model, newTurn }, { answer, error, started, customGramm
         finishing = false;
     const vad = newTurn();
     let timer;
+    let count = 0;
+    function feed(frame) {
+        if(level && ++count % 3 === 0) {
+            let peak = 0;
+            for(const v of frame) peak = Math.max(peak,Math.abs(v));
+            level(Math.min(1,peak * 6));
+        }
+        vad.push(frame,detected).catch(fail);
+    }
     function disconnect() {
         clearTimeout(timer);
         stream?.getTracks().forEach((track) => track.stop());
@@ -268,7 +283,7 @@ export function listen({ model, newTurn }, { answer, error, started, customGramm
                 });
                 node.port.onmessage = ({ data }) => {
                     if (stopped || finishing) return;
-                    vad.push(data, detected).catch(fail);
+                    feed(data);
                 };
             } else {
                 node = ctx.createScriptProcessor(2048, 1, 1);
@@ -277,7 +292,7 @@ export function listen({ model, newTurn }, { answer, error, started, customGramm
                     // Batch main-thread callbacks while retaining Silero's 32 ms frame size.
                     const pcm = event.inputBuffer.getChannelData(0);
                     for (let i = 0; i < pcm.length; i += 512)
-                        vad.push(pcm.slice(i, i + 512), detected).catch(fail);
+                        feed(pcm.slice(i,i+512));
                 };
             }
             source.connect(node);

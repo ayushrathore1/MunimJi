@@ -12,7 +12,10 @@ const result = await build({
     jsx: "automatic",
     target: "es2020",
     loader: { ".woff2": "file" },
-    define: { "process.env.NODE_ENV": '"production"' },
+    define: { "process.env.NODE_ENV": '"production"',
+        __SUPABASE_URL__: JSON.stringify(process.env.MUNIMJI_SUPABASE_URL || ""),
+        __SUPABASE_KEY__: JSON.stringify(/^sb_publishable_/.test(process.env.MUNIMJI_SUPABASE_KEY || "") ? process.env.MUNIMJI_SUPABASE_KEY : ""),
+    },
 });
 const asset = (ext) =>
     Object.keys(result.metafile.outputs)
