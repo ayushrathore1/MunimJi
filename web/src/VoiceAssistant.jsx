@@ -17,10 +17,11 @@ import { buildShopGrammar, loadHindi, listen } from "./mic.js";
 import {
     commitCustomer,
     commitTransaction,
+    prepareDraft,
     computeMetrics,
 } from "./storage.js";
 
-function speakText(text, lang = "hi", onEnd = null) {
+function speakText(text, onEnd = null) {
     try {
         const synth = window.speechSynthesis;
         if (!synth) {
@@ -30,13 +31,14 @@ function speakText(text, lang = "hi", onEnd = null) {
         synth.cancel();
         const voices = synth.getVoices() || [];
         const picked = localVoice(voices);
-        const utter = new SpeechSynthesisUtterance(text);
-        if (picked) {
-            utter.voice = picked;
-            utter.lang = picked.lang;
-        } else {
-            utter.lang = lang === "hi" ? "hi-IN" : "en-IN";
+        // Do not pass a shop balance to a remote default speech service.
+        if (!picked) {
+            onEnd?.();
+            return;
         }
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.voice = picked;
+        utter.lang = picked.lang;
         utter.rate = 1.0;
         utter.onend = () => onEnd?.();
         utter.onerror = () => onEnd?.();
@@ -79,6 +81,9 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
     const endRef = useRef(null);
     const stateRef = useRef(state);
     stateRef.current = state;
+    const saving = useRef(false);
+    const utterance = useRef(null);
+    utterance.current = handleUtterance;
     const draftRef = useRef(draft);
     draftRef.current = draft;
 
@@ -174,14 +179,24 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
             },
             answer: (text) => {
                 voskTurnRef.current = null;
-                const clean = String(text || "").replaceAll("[unk]", "").trim();
+                const clean = String(text || "").trim();
+                if (clean.includes("[unk]")) {
+                    liveRef.current = false;
+                    setLiveMode(false);
+                    setDraft(null);
+                    setPendingContext(null);
+                    setChoices([]);
+                    setPhase("IDLE");
+                    setMicError(t("Unclear speech. Please repeat the full entry.", "आवाज़ स्पष्ट नहीं थी। पूरी एंट्री फिर बोलें।"));
+                    return;
+                }
                 if (!clean) {
                     liveRef.current = false;
                     setLiveMode(false);
                     setPhase(draftRef.current ? "DRAFT_READBACK" : "IDLE");
                     return;
                 }
-                handleUtterance(clean);
+                utterance.current(clean);
             },
         });
     }
@@ -272,7 +287,7 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
             const spoken = finalText.trim();
             if (spoken) {
                 setInput("");
-                handleUtterance(spoken);
+                utterance.current(spoken);
             } else {
                 setPhase(draft ? "DRAFT_READBACK" : "IDLE");
             }
@@ -284,7 +299,7 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
     function announce(enText, hiText, allowFollowUp = true) {
         const text = hi ? hiText : enText;
         addMsg("assistant", text);
-        speakText(text, hi ? "hi" : "en", () => {
+        speakText(text, () => {
             if (allowFollowUp && liveRef.current && engineMode === "offline" && voskModelRef.current) {
                 setTimeout(() => {
                     if (liveRef.current) startOfflineListening(true);
@@ -496,7 +511,7 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
     function showDraft(nextDraft) {
         setChoices([]);
         setPendingContext(null);
-        setDraft({ ...nextDraft, issuedAt: Date.now() });
+        setDraft(prepareDraft(nextDraft));
         setPhase("DRAFT_READBACK");
         if (nextDraft.type === "CREDIT" || nextDraft.type === "SALE") {
             const cust = nextDraft.customerName || t("Walk-in", "नकद ग्राहक");
@@ -525,13 +540,14 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
     }
 
     async function confirmDraft() {
-        if (!draft) return;
+        if (!draft || saving.current) return;
         if (Date.now() - draft.issuedAt > 60_000) {
             setDraft(null);
             setPhase("CANCELLED");
             announce("Preview expired for safety. Please repeat.", "सुरक्षा के लिए प्रीव्यू समाप्त हुआ। कृपया फिर से बोलें।");
             return;
         }
+        saving.current = true;
         try {
             if (draft.type === "CREATE_CUSTOMER") {
                 await commitCustomer({ name: draft.name, openingPaise: 0 });
@@ -554,7 +570,11 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
             announce(msgEn, msgHi);
             onSaved?.();
         } catch (err) {
+            setDraft(null);
+            onSaved?.();
             clarifyError(err.message);
+        } finally {
+            saving.current = false;
         }
     }
 
@@ -567,6 +587,7 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
     }
 
     function handleUtterance(raw) {
+        if (saving.current) return;
         const text = raw.trim();
         if (!text) return;
         addMsg("user", text);
@@ -584,6 +605,7 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
             confirmDraft();
             return;
         }
+        if (draft) setDraft(null);
         if (parsed.intent === "CORRECT_TRANSACTION" && draft) {
             const np = parsed.newAmountPaise;
             if (draft.type === "CREDIT") {
@@ -860,7 +882,7 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
                             {m.role === "assistant" && (
                                 <button
                                     className="va-speak"
-                                    onClick={() => speakText(m.text, hi ? "hi" : "en")}
+                                    onClick={() => speakText(m.text)}
                                     aria-label={t("Read aloud", "सुनें")}
                                 >
                                     <Volume2 size={14} />

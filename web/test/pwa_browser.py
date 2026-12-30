@@ -152,7 +152,12 @@ with sync_playwright() as pw:
 
     # 9. Test Owner-gated Reversal & Audit trail persistence
     page.set_viewport_size({"width": 1280, "height": 900})
-    page.locator('button[title="Reverse entry"]').first.click()
+    reverse = page.locator('button[title="Reverse entry"]').first
+    page.once("dialog", lambda d: d.dismiss())
+    reverse.click()
+    expect(reverse).to_be_visible()
+    page.once("dialog", lambda d: d.accept())
+    reverse.click()
     expect(page.locator(".metrics")).to_contain_text("₹750")
 
     # 10. Check sample preview route still works cleanly at #preview

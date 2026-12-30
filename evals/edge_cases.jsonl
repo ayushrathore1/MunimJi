@@ -80,3 +80,9 @@
 {"suite":"nlu","id":"nlu-vosk-confirm","area":"rural","text":"हाँ सेव कर दो","intent":"CONFIRM"}
 {"suite":"nlu","id":"nlu-vosk-repay","area":"rural","text":"रमेश ने बीस रुपये दे दिए","intent":"RECORD_REPAYMENT","customer":"रमेश","amountPaise":2000,"cashPaise":2000}
 {"suite":"nlu","id":"nlu-vosk-balance","area":"rural","text":"अब रमेश का कितना बाकी है","intent":"CHECK_BALANCE","customer":"रमेश"}
+{"suite":"pwa-save","area":"rural","id":"same-credit-twice","expected":45000}
+{"suite":"pwa-save","area":"rural","id":"sold-out-second-line","expected":12000}
+{"suite":"pwa-save","area":"urban","id":"concurrent-cash","expected":10000}
+{"suite":"pwa-save","area":"urban","id":"pending-overlap","expected":"CHECK_PAYMENT"}
+{"suite":"pwa-save","area":"rural","id":"reversal-no-approval","expected":false}
+{"suite":"pwa-save","area":"urban","id":"purchase-abort","expected":380000}

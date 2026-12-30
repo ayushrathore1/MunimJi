@@ -51,3 +51,9 @@
 **Choice** · Confirmed Kotlin 2.0.21 Multiplatform `js(IR)` (`MODULE_ES`) compiles cleanly in standalone prototype (`24.8 KB` total `.mjs` without maps: `23.5 KB` stdlib + `1.2 KB` app + `0.1 KB` dom-api-compat; `42.8 KB` with `.map`). Because `kotlin.Long` triggers `NON_EXPORTABLE_TYPE` on `@JsExport`, expose exact integer-paise amounts as base-10 strings (parsed into `Long` in Kotlin / `BigInt` in JS) when migrating `android/core/ledger` to `commonMain`. Keep `pwaLedger.js` contract-tested against shared `evals/edge_cases.jsonl` (`preview` + `nlu` suites) until the full `commonMain` module replaces it.
 **Alternatives** · Porting `kotlin.Long` as JS `Number` risks silent rounding above `2^53`. Full `wasmJs` adds runtime complexity and `COOP/COEP` coupling before business workflows stabilize.
 **Revisit** · Migrate `android/core/ledger` (including `HinglishParser.kt`, `Quantity.kt`, `StockMath.kt`, `Preview.kt`) into a single `commonMain` KMP module once `build.gradle.kts` drops `java.math.BigInteger` in favor of a pure-Kotlin exact-decimal/BigInt helper.
+
+# 010 · Browser transaction integrity
+**Date** · 2026-12-30
+**Choice** · Allocate a stable ID per preview, validate amounts and current data at save time, and explicitly abort failed IndexedDB transactions. Ask before reversing. Use local reply voices only.
+**Alternatives** · Disabling the button alone leaves concurrent callbacks unprotected. An exception between IndexedDB requests can leave earlier writes in place.
+**Revisit** · Add authenticated owner access before use on shared devices. Run web/test/storage_browser.py alongside the PWA browser tests.

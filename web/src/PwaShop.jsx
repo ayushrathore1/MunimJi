@@ -34,6 +34,7 @@ import {
     updateSupplier,
     commitProduct,
     commitTransaction,
+    prepareDraft,
     reverseTransaction,
     computeMetrics,
     computePeriodMetrics,
@@ -135,6 +136,25 @@ export function PwaShop() {
         setHi(nextHi);
         await saveProfile({ ...state.profile, language: nextHi ? "hi" : "en" });
         await refresh();
+    }
+
+    async function requestReversal(row) {
+        const prompt = [
+            t("Owner approval • Reverse this entry?", "मालिक की पुष्टि • यह एंट्री रद्द करें?"),
+            row.partyName + " · " + row.type + " · " + new Date(row.createdAtMillis).toLocaleString("en-IN"),
+            t("Sale ", "बिक्री ") + formatPaise(row.salesPaise) + t(" · Cash ", " · नकद ") + formatPaise(row.cashPaise),
+            t("Pending UPI ", "लंबित यूपीआई ") + formatPaise(row.pendingUpiPaise),
+            ...(row.items || []).map(line => line.productName),
+        ].join("\n");
+        if (!window.confirm(prompt)) return;
+        try {
+            const reversed = await reverseTransaction(row.id, {confirmed:true, txId:row.id});
+            await refresh();
+            if (!reversed) throw new Error("STALE_PREVIEW");
+            notify(t("Transaction reversed & audit logged.", "एंट्री रद्द की गई और ऑडिट लॉग सेव हुआ।"));
+        } catch {
+            notify(t("Could not reverse. Check later payments and refresh.", "रद्द नहीं हुआ। बाद के भुगतान जाँचें और रीफ़्रेश करें।"), true);
+        }
     }
 
     async function handleExport() {
@@ -296,11 +316,7 @@ export function PwaShop() {
                                         <h2>{t("Recent transactions", "हाल के लेन-देन")}</h2>
                                         <button className="textBtn" onClick={() => setPage("transactions")}>{t("View all", "सभी देखें")}</button>
                                     </div>
-                                    <TxList rows={state.transactions.slice(0, 6)} hi={hi} onReverse={async (id) => {
-                                        await reverseTransaction(id);
-                                        await refresh();
-                                        notify(t("Transaction reversed & audit logged.", "एंट्री रद्द की गई और ऑडिट लॉग सेव हुआ।"));
-                                    }} />
+                                    <TxList rows={state.transactions.slice(0, 6)} hi={hi} onReverse={requestReversal} />
                                 </section>
                                 <section className="panel">
                                     <div className="panelTitle">
@@ -460,11 +476,7 @@ export function PwaShop() {
                             <TxList
                                 rows={state.transactions.filter((r) => txFilter === "ALL" || r.type === txFilter)}
                                 hi={hi}
-                                onReverse={async (id) => {
-                                    await reverseTransaction(id);
-                                    await refresh();
-                                    notify(t("Reversed with audit trail.", "रद्द कर दिया गया।"));
-                                }}
+                                onReverse={requestReversal}
                             />
                         </section>
                     )}
@@ -538,6 +550,7 @@ export function PwaShop() {
                                             if (!file) return;
                                             try {
                                                 const text = await file.text();
+                                                if (!confirm(t("Replace all local shop data with this backup?", "इस बैकअप से दुकान का सारा स्थानीय डेटा बदलें?"))) return;
                                                 await restoreBackup(text);
                                                 await refresh();
                                                 notify(t("Backup validated & restored.", "बैकअप सफलतापूर्वक रिस्टोर हुआ।"));
@@ -551,13 +564,14 @@ export function PwaShop() {
                                 <button className="secondary" onClick={toggleLanguage}>
                                     <Languages size={16} /> {hi ? "Switch to English" : "हिंदी में बदलें"}
                                 </button>
-                                <button className="pwa-pill-btn" onClick={async () => {
+                                {state.profile.mode === "sample" && <button className="pwa-pill-btn" onClick={async () => {
+                                    if (!confirm(t("Reset this sample shop?", "नमूना दुकान रीसेट करें?"))) return;
                                     await seedSampleKirana(state.profile);
                                     await refresh();
                                     notify(t("Sample kirana loaded.", "नमूना डेटा लोड हो गया।"));
                                 }}>
                                     {t("Load Sample Kirana", "नमूना डेटा लोड करें")}
-                                </button>
+                                </button>}
                                 <button className="pwa-pill-btn danger" onClick={async () => {
                                     if (!confirm(t("Clear all local shop data?", "सभी लोकल डेटा मिटा दें?"))) return;
                                     await clearShopData();
@@ -645,7 +659,7 @@ function Onboarding({ hi, setHi, onStart }) {
                     </button>
                 </div>
                 <p className="pwa-muted" style={{ textAlign: "center" }}>
-                    {t("100% private on-device storage · Zero commission", "100% सुरक्षित लोकल डेटा · शून्य कमीशन")}
+                    {t("Saved in this browser · Export a backup before clearing site data", "डेटा इसी ब्राउज़र में है। साइट डेटा मिटाने से पहले बैकअप लें।")}
                 </p>
             </div>
         </div>
@@ -666,7 +680,7 @@ function TxList({ rows, hi, onReverse }) {
                     {r.upiStatus === "PENDING" && <span className="chip Credit">{t("UPI pending", "यूपीआई लंबित")}</span>}
                     <strong>{formatPaise(r.salesPaise || r.billPaise || r.cashPaise)}</strong>
                     {!r.reversedBy && ["SALE", "PAYMENT"].includes(r.type) && (
-                        <button className="pwa-pill-btn" onClick={() => onReverse(r.id)} title={t("Reverse entry", "रद्द करें")}>
+                        <button className="pwa-pill-btn" onClick={() => onReverse(r)} title={t("Reverse entry", "रद्द करें")}>
                             <RotateCcw size={14} />
                         </button>
                     )}
@@ -679,7 +693,9 @@ function TxList({ rows, hi, onReverse }) {
 function QuickModal({ modal, state, hi, onClose, onDone }) {
     const t = (en, h) => (hi ? h : en);
     const [err, setErr] = useState("");
-    const [draft, setDraft] = useState(null);
+    const [draft, updateDraft] = useState(null);
+    const [saving, setSaving] = useState(false);
+    const setDraft = value => updateDraft(value ? prepareDraft(value) : null);
     const [saleLines, setSaleLines] = useState(() =>
         state.products.length ? [{ productId: state.products[0].id, quantity: "1 kg" }] : [],
     );
@@ -822,11 +838,20 @@ function QuickModal({ modal, state, hi, onClose, onDone }) {
                                 {draft.dueAfterPaise != null && <div className="total-row"><dt>{t("Due after", "नया बकाया")}</dt><dd>{formatPaise(draft.dueAfterPaise)}</dd></div>}
                             </dl>
                             <div className="va-draft-actions">
-                                <button className="primary" onClick={async () => {
-                                    await commitTransaction(draft);
-                                    onDone(t("Saved securely.", "सुरक्षित सेव हुआ।"));
+                                <button className="primary" disabled={saving} onClick={async () => {
+                                    if (saving) return;
+                                    setSaving(true);
+                                    try {
+                                        await commitTransaction(draft);
+                                        onDone(t("Saved securely.", "सुरक्षित सेव हुआ।"));
+                                    } catch (error) {
+                                        setDraft(null);
+                                        setErr(t("Not saved. Refresh and review again. ", "सेव नहीं हुआ। रीफ़्रेश करके फिर जाँचें। ") + error.message);
+                                    } finally {
+                                        setSaving(false);
+                                    }
                                 }}>{t("Confirm & Save", "पुष्टि और सेव")}</button>
-                                <button className="secondary" onClick={() => setDraft(null)}>{t("Back", "वापस")}</button>
+                                <button className="secondary" disabled={saving} onClick={() => setDraft(null)}>{t("Back", "वापस")}</button>
                             </div>
                         </div>
                     ) : (

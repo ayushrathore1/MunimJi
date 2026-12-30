@@ -294,7 +294,7 @@ export function previewRepayment({ customer, cashPaise = 0, upiClaimPaise = 0 })
     if (total <= 0 || cashPaise < 0 || upiClaimPaise < 0) return { error: "CHECK_PAYMENT" };
     const collectible = customer.balancePaise - (customer.pendingUpiPaise || 0);
     if (cashPaise > collectible) return { error: "CHECK_PAYMENT" };
-    if (upiClaimPaise > customer.balancePaise - cashPaise) return { error: "CHECK_PAYMENT" };
+    if (upiClaimPaise > collectible - cashPaise) return { error: "CHECK_PAYMENT" };
     return {
         type: "PAYMENT",
         customerId: customer.id,

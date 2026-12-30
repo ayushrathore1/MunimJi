@@ -8,7 +8,8 @@
 
 - **Offline-first & persistent:** Service Worker caches the app shell; voice & spelling models cache on demand once loaded. Financial data stays locally in IndexedDB with JSON backup export and validated restore.
 - **Voice-driven transactions:** Tap **Ask MunimJi** to speak or type Hindi/Hinglish commands (e.g., *"Ramesh ke naam 500 rupaye udhaar likh do"*, *"500 nahi 50 rupaye"*, *"Haan, save kar do"*, *"Ramesh ne 200 rupaye de diye"*, *"Aaj kitni sale hui?"*). Uses offline **Vosk + Silero VAD** with dynamic shop-specific grammar by default (`AudioWorkletNode`, RAM-only audio); online browser recognition requires explicit opt-in consent.
-- **Accounting safety:** Integer-paise (`Long`/`BigInt`) arithmetic, confirm-before-commit drafts, pending UPI isolation, owner-gated reversals, and immutable `audit_logs`. Repayments never inflate sales revenue.
+- **Accounting safety:** Integer-paise (`Long`/`BigInt`) arithmetic, confirm-before-commit drafts, pending UPI isolation, explicitly confirmed reversals, and local audit history. Repayments never inflate sales revenue.
+- **Browser pilot** · Use a trusted browser profile. Reversal confirmation asks for approval without authenticating the operator. Anyone with access to that profile can view and edit entries. Keep private backups before clearing site data.
 - **Legacy desktop pilot:** Kept under [desktop/](desktop/) as a reference only until Android/sync phases complete.
 
 ## Private laptop pilot (legacy reference)

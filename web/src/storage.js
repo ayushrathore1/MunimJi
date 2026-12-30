@@ -1,7 +1,7 @@
 // Persistent IndexedDB store for MunimJi Web PWA.
 // All financial commits happen atomically inside readwrite transactions with audit logs.
 // No raw microphone audio is ever written here.
-import { proportional, crossedThreshold, UNIT_BASIS } from "./pwaLedger.js";
+import { previewRepayment, proportional, crossedThreshold, UNIT_BASIS } from "./pwaLedger.js";
 
 const DB_NAME = "munimji-shop-v1";
 const DB_VERSION = 1;
@@ -230,15 +230,46 @@ export async function commitProduct(product) {
     }
 }
 
-export async function commitTransaction(draft, { idempotencyKey } = {}) {
+export function prepareDraft(fields) {
+    return { ...fields, issuedAt: Date.now(), draftId: uid() };
+}
+
+function nonnegative(n) {
+    if (!Number.isSafeInteger(n) || n < 0) throw new Error("CHECK_AMOUNT");
+    return n;
+}
+
+function verifyBalance(c, draft) {
+    if (!c || c.name !== draft.customerName) throw new Error("MISSING_CUSTOMER");
+    const after = nonnegative(c.balancePaise + (draft.salesPaise - draft.cashPaise));
+    if (after !== draft.balanceAfterPaise) throw new Error("STALE_PREVIEW");
+    if (after < (c.pendingUpiPaise || 0) + draft.pendingUpiPaise) throw new Error("CHECK_PAYMENT");
+}
+
+// Throwing from an async handler alone does not roll back queued IndexedDB writes.
+function abort(tx) {
+    try { tx?.abort(); } catch (error) {
+        if (error.name !== "InvalidStateError") throw error;
+    }
+}
+
+export async function commitTransaction(draft) {
     const db = await openDB();
     const now = Date.now();
-    const txId = idempotencyKey || uid();
+    const txId = draft.draftId;
+    let tx;
     try {
-        const tx = db.transaction(STORES, "readwrite");
+        tx = db.transaction(STORES, "readwrite");
         const txStore = tx.objectStore("transactions");
         const existing = await reqPromise(txStore.get(txId));
         if (existing) return { result: "ALREADY_SAVED", txId };
+        if (!txId || !Number.isSafeInteger(draft.issuedAt) || now - draft.issuedAt > 60000 ||
+            now < draft.issuedAt) throw new Error("EXPIRED");
+        if (!["SALE","CREDIT","PAYMENT","PURCHASE","SUPPLIER_PAY"].includes(draft.type))
+            throw new Error("INVALID_DRAFT");
+        for (const [key, value] of Object.entries(draft)) {
+            if (key.endsWith("Paise") && value !== null && key !== "balanceChangePaise") nonnegative(value);
+        }
 
         const prodStore = tx.objectStore("products");
         const custStore = tx.objectStore("customers");
@@ -247,16 +278,26 @@ export async function commitTransaction(draft, { idempotencyKey } = {}) {
         const alerts = [];
 
         if (draft.type === "SALE") {
+            const outstanding = nonnegative(draft.salesPaise - draft.cashPaise);
+            if (!draft.items.length || draft.pendingUpiPaise > outstanding || (outstanding && !draft.customerId))
+                throw new Error("CHECK_PAYMENT");
+            let bill = 0;
             let totalCost = 0;
             let costKnown = true;
             const recordedItems = [];
             for (const line of draft.items) {
                 const p = await reqPromise(prodStore.get(line.productId));
                 if (!p || line.quantityBase > p.stock) throw new Error("CHECK_STOCK");
+                if (!nonnegative(line.quantityBase) || p.valuePaise == null ||
+                    p.pricePaise !== line.unitPricePaise || p.name !== line.productName || p.basis !== line.basis)
+                    throw new Error("STALE_PREVIEW");
+                const total = proportional(p.pricePaise, line.quantityBase, Number(UNIT_BASIS[p.basis]));
+                if (total !== line.totalPaise || total <= 0) throw new Error("CHECK_PAYMENT");
+                bill = nonnegative(bill + total);
                 let lineCost = null;
                 if (p.valuePaise != null && p.stock > 0) {
                     lineCost = proportional(p.valuePaise, line.quantityBase, p.stock);
-                    totalCost += lineCost;
+                    totalCost = nonnegative(totalCost + lineCost);
                 } else {
                     costKnown = false;
                 }
@@ -268,12 +309,13 @@ export async function commitTransaction(draft, { idempotencyKey } = {}) {
                 prodStore.put({ ...p, stock: nextStock, valuePaise: nextVal });
                 recordedItems.push({ ...line, costPaise: lineCost });
             }
+            if (bill !== draft.salesPaise) throw new Error("CHECK_PAYMENT");
             if (draft.customerId) {
                 const c = await reqPromise(custStore.get(draft.customerId));
-                if (!c) throw new Error("MISSING_CUSTOMER");
+                verifyBalance(c, draft);
                 custStore.put({
                     ...c,
-                    balancePaise: c.balancePaise + draft.salesPaise - draft.cashPaise,
+                    balancePaise: draft.balanceAfterPaise,
                     pendingUpiPaise: (c.pendingUpiPaise || 0) + draft.pendingUpiPaise,
                 });
             }
@@ -293,8 +335,10 @@ export async function commitTransaction(draft, { idempotencyKey } = {}) {
             });
         } else if (draft.type === "CREDIT") {
             const c = await reqPromise(custStore.get(draft.customerId));
-            if (!c) throw new Error("MISSING_CUSTOMER");
-            custStore.put({ ...c, balancePaise: c.balancePaise + draft.salesPaise });
+            verifyBalance(c, draft);
+            if (!draft.salesPaise || draft.cashPaise !== 0 || draft.pendingUpiPaise !== 0)
+                throw new Error("CHECK_PAYMENT");
+            custStore.put({ ...c, balancePaise: draft.balanceAfterPaise });
             txStore.put({
                 id: txId,
                 type: "SALE",
@@ -312,10 +356,12 @@ export async function commitTransaction(draft, { idempotencyKey } = {}) {
             });
         } else if (draft.type === "PAYMENT") {
             const c = await reqPromise(custStore.get(draft.customerId));
-            if (!c) throw new Error("MISSING_CUSTOMER");
+            verifyBalance(c, draft);
+            const check = previewRepayment({customer:c,cashPaise:draft.cashPaise,upiClaimPaise:draft.pendingUpiPaise});
+            if (check.error || draft.salesPaise !== 0) throw new Error("CHECK_PAYMENT");
             custStore.put({
                 ...c,
-                balancePaise: c.balancePaise - draft.cashPaise,
+                balancePaise: check.balanceAfterPaise,
                 pendingUpiPaise: (c.pendingUpiPaise || 0) + draft.pendingUpiPaise,
             });
             txStore.put({
@@ -334,33 +380,34 @@ export async function commitTransaction(draft, { idempotencyKey } = {}) {
             });
         } else if (draft.type === "PURCHASE") {
             let sup = draft.supplierId ? await reqPromise(supStore.get(draft.supplierId)) : null;
+            if (!draft.items.length || !draft.supplierName?.trim() || (draft.supplierId && !sup) ||
+                (sup && sup.name !== draft.supplierName)) throw new Error("CHECK_SUPPLIER");
             if (!sup) {
+                const vendors = await reqPromise(supStore.getAll());
+                if (vendors.some(v=>v.name.toLowerCase()===draft.supplierName.toLowerCase()))
+                    throw new Error("STALE_PREVIEW");
                 sup = { id: uid(), name: draft.supplierName || "Supplier", aliases: "", phone: "", duePaise: 0 };
             }
             const unpaid = draft.billPaise - (draft.paidPaise || 0);
-            supStore.put({ ...sup, duePaise: sup.duePaise + unpaid });
+            if (nonnegative(sup.duePaise + nonnegative(unpaid)) !== draft.dueAfterPaise)
+                throw new Error("STALE_PREVIEW");
+            supStore.put({ ...sup, duePaise: draft.dueAfterPaise });
+            let purchaseTotal = 0;
             const recorded = [];
             for (const line of draft.items) {
-                let p = line.productId ? await reqPromise(prodStore.get(line.productId)) : null;
-                const basisUnits = Number(UNIT_BASIS[line.basis]);
-                const lineCost = proportional(line.ratePaise, line.quantityBase, basisUnits);
-                if (!p) {
-                    p = {
-                        id: uid(),
-                        name: line.productName,
-                        aliases: line.aliases || "",
-                        basis: line.basis,
-                        stock: 0,
-                        pricePaise: line.sellPaise || line.ratePaise,
-                        valuePaise: 0,
-                        threshold: line.threshold ?? null,
-                        packSize: line.packSize ?? null,
-                    };
-                }
-                const nextValue = (p.valuePaise ?? 0) + lineCost;
-                prodStore.put({ ...p, stock: p.stock + line.quantityBase, valuePaise: nextValue });
+                const p = await reqPromise(prodStore.get(line.productId));
+                if (!p || p.name !== line.productName || p.basis !== line.basis ||
+                    !nonnegative(line.ratePaise) || !nonnegative(line.quantityBase))
+                    throw new Error("CHECK_PRODUCT");
+                if (p.stock && p.valuePaise == null) throw new Error("OPENING_COST_REQUIRED");
+                const lineCost = proportional(line.ratePaise, line.quantityBase, Number(UNIT_BASIS[p.basis]));
+                if (!lineCost || lineCost !== line.totalPaise) throw new Error("CHECK_PAYMENT");
+                purchaseTotal = nonnegative(purchaseTotal + lineCost);
+                const nextValue = nonnegative((p.valuePaise ?? 0) + lineCost);
+                prodStore.put({ ...p, stock: nonnegative(p.stock + line.quantityBase), valuePaise: nextValue });
                 recorded.push({ ...line, productId: p.id, totalPaise: lineCost });
             }
+            if (purchaseTotal !== draft.billPaise) throw new Error("CHECK_PAYMENT");
             txStore.put({
                 id: txId,
                 type: "PURCHASE",
@@ -379,7 +426,9 @@ export async function commitTransaction(draft, { idempotencyKey } = {}) {
             const sup = await reqPromise(supStore.get(draft.supplierId));
             if (!sup) throw new Error("CHECK_SUPPLIER");
             if (draft.paidPaise <= 0 || draft.paidPaise > sup.duePaise) throw new Error("CHECK_PAYMENT");
-            supStore.put({ ...sup, duePaise: sup.duePaise - draft.paidPaise });
+            if (sup.name !== draft.supplierName || sup.duePaise - draft.paidPaise !== draft.dueAfterPaise)
+                throw new Error("STALE_PREVIEW");
+            supStore.put({ ...sup, duePaise: draft.dueAfterPaise });
             txStore.put({
                 id: txId,
                 type: "SUPPLIER_PAY",
@@ -414,16 +463,22 @@ export async function commitTransaction(draft, { idempotencyKey } = {}) {
 
         await txDone(tx);
         return { result: "SAVED", txId, alerts };
+    } catch (error) {
+        abort(tx);
+        throw error;
     } finally {
         db.close();
     }
 }
 
-export async function reverseTransaction(originalTxId, reason = "Owner correction") {
+export async function reverseTransaction(originalTxId, approval) {
+    if (approval?.confirmed !== true || approval.txId !== originalTxId) return false;
+    const reason = "Confirmed local reversal";
     const db = await openDB();
     const now = Date.now();
+    let tx;
     try {
-        const tx = db.transaction(STORES, "readwrite");
+        tx = db.transaction(STORES, "readwrite");
         const txStore = tx.objectStore("transactions");
         const orig = await reqPromise(txStore.get(originalTxId));
         if (!orig || orig.reversedBy || !["SALE", "PAYMENT"].includes(orig.type)) {
@@ -435,30 +490,27 @@ export async function reverseTransaction(originalTxId, reason = "Owner correctio
         const prodStore = tx.objectStore("products");
         for (const line of orig.items || []) {
             const p = await reqPromise(prodStore.get(line.productId));
-            if (p) {
-                prodStore.put({
-                    ...p,
-                    stock: p.stock + line.quantityBase,
-                    valuePaise:
-                        p.valuePaise != null && line.costPaise != null
-                            ? p.valuePaise + line.costPaise
-                            : p.valuePaise,
-                });
-            }
+            if (!p) throw new Error("CHECK_PRODUCT");
+            prodStore.put({
+                ...p,
+                stock: p.stock + line.quantityBase,
+                valuePaise:
+                    p.valuePaise != null && line.costPaise != null
+                        ? p.valuePaise + line.costPaise
+                        : p.valuePaise,
+            });
         }
         if (orig.customerId) {
             const custStore = tx.objectStore("customers");
             const c = await reqPromise(custStore.get(orig.customerId));
-            if (c) {
-                let delta = 0;
-                if (orig.salesPaise > 0) delta -= orig.salesPaise;
-                if (orig.cashPaise > 0) delta += orig.cashPaise;
-                custStore.put({
-                    ...c,
-                    balancePaise: c.balancePaise + delta,
-                    pendingUpiPaise: (c.pendingUpiPaise || 0) - (orig.pendingUpiPaise || 0),
-                });
-            }
+            if (!c) throw new Error("MISSING_CUSTOMER");
+            let delta = 0;
+            if (orig.salesPaise > 0) delta -= orig.salesPaise;
+            if (orig.cashPaise > 0) delta += orig.cashPaise;
+            const balancePaise = nonnegative(c.balancePaise + delta);
+            const pendingUpiPaise = nonnegative((c.pendingUpiPaise || 0) - (orig.pendingUpiPaise || 0));
+            if (pendingUpiPaise > balancePaise) throw new Error("CHECK_PAYMENT");
+            custStore.put({ ...c, balancePaise, pendingUpiPaise });
         }
         txStore.put({
             id: reversalId,
@@ -486,6 +538,9 @@ export async function reverseTransaction(originalTxId, reason = "Owner correctio
         });
         await txDone(tx);
         return true;
+    } catch (error) {
+        abort(tx);
+        throw error;
     } finally {
         db.close();
     }
@@ -563,7 +618,8 @@ export async function restoreBackup(jsonText) {
     }
     if (
         !data ||
-        typeof data !== "object" ||
+        typeof data !== "object" || data.version !== 1 || !data.profile?.name ||
+        !Array.isArray(data.auditLogs) ||
         !Array.isArray(data.customers) ||
         !Array.isArray(data.suppliers) ||
         !Array.isArray(data.products) ||
@@ -571,9 +627,26 @@ export async function restoreBackup(jsonText) {
     ) {
         throw new Error("INVALID_BACKUP_SCHEMA");
     }
+    for (const rows of [data.customers, data.suppliers, data.products, data.transactions, data.auditLogs]) {
+        const ids = new Set();
+        for (const row of rows) {
+            if (!row?.id || typeof row.id !== "string" || ids.has(row.id)) throw new Error("INVALID_BACKUP_SCHEMA");
+            ids.add(row.id);
+        }
+    }
+    for (const c of data.customers) {
+        if (!c.name || nonnegative(c.balancePaise) < nonnegative(c.pendingUpiPaise)) throw new Error("INVALID_BACKUP_SCHEMA");
+    }
+    for (const p of data.products) {
+        nonnegative(p.stock);
+        if (!p.name || !UNIT_BASIS[p.basis] || !nonnegative(p.pricePaise)) throw new Error("INVALID_BACKUP_SCHEMA");
+        if (p.valuePaise != null) nonnegative(p.valuePaise);
+    }
+    for (const vendor of data.suppliers) nonnegative(vendor.duePaise);
     const db = await openDB();
+    let tx;
     try {
-        const tx = db.transaction(STORES, "readwrite");
+        tx = db.transaction(STORES, "readwrite");
         for (const name of STORES) tx.objectStore(name).clear();
         if (data.profile) tx.objectStore("meta").put({ ...data.profile, id: "profile" });
         for (const c of data.customers) if (c.id) tx.objectStore("customers").put(c);
@@ -596,6 +669,9 @@ export async function restoreBackup(jsonText) {
             timestampMillis: Date.now(),
         });
         await txDone(tx);
+    } catch (error) {
+        abort(tx);
+        throw error;
     } finally {
         db.close();
     }
