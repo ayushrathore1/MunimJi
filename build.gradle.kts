@@ -13,7 +13,7 @@ tasks.register<JavaExec>("ktlintCheck") {
     group = "verification"
     classpath = ktlint
     mainClass.set("com.pinterest.ktlint.Main")
-    args("*.gradle.kts", "android/core/*/*.gradle.kts", "android/core/*/src/**/*.kt")
+    args("*.gradle.kts", "desktop/build.gradle.kts", "android/core/*/*.gradle.kts", "android/core/*/src/**/*.kt")
 }
 
 // During the JVM-only phase these tasks produce library JARs and run their unit tests.
@@ -22,5 +22,5 @@ tasks.register("assembleDebug") {
 }
 
 tasks.register("testDebugUnitTest") {
-    dependsOn(":android:core:ledger:test", ":android:core:database:test")
+    dependsOn(":android:core:ledger:test", ":android:core:database:test", ":desktop:test")
 }

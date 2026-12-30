@@ -51,7 +51,22 @@ internal abstract class PostingDao {
     abstract suspend fun lowStock(): List<Item>
 
     @Query("SELECT * FROM products ORDER BY id")
-    protected abstract suspend fun allProducts(): List<Item>
+    abstract suspend fun allProducts(): List<Item>
+
+    @Query("SELECT * FROM customers ORDER BY id")
+    abstract suspend fun customers(): List<Account>
+
+    @Query("SELECT * FROM suppliers ORDER BY name")
+    abstract suspend fun suppliers(): List<Supplier>
+
+    @Query("SELECT * FROM supplier_entries WHERE txId = :tx")
+    abstract suspend fun payment(tx: String): SupplierEntry?
+
+    @Query("SELECT * FROM transactions ORDER BY createdAtMillis DESC, id DESC LIMIT 30")
+    abstract suspend fun recent(): List<Receipt>
+
+    @Insert
+    abstract suspend fun addCustomer(row: Account)
 
     @Query(
         """

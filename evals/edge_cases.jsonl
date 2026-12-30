@@ -44,3 +44,16 @@
 {"suite":"voice","area":"urban","id":"voice-pending","text":"मोहन की यू पी आई पेंडिंग है","view":"receipt","label":"पुष्टि बाकी","auto":false,"writes":0}
 {"suite":"voice","area":"urban","id":"voice-reject","text":"रमेश के खाते में पांच सौ जोड़ दो","view":"unknown","label":"समझ","auto":true,"writes":0}
 {"suite":"voice","area":"urban","id":"voice-no-guess","text":"रमेश शर्मा का उधार","view":"unknown","label":"समझ","auto":true,"writes":0}
+{"suite":"live","area":"rural","id":"live-duplicate","first":"रमेश का कितना बाकी है","next":"यादव","expect":"रमेश यादव का उधार","writes":0}
+{"suite":"live","area":"rural","id":"live-oil","first":"तेल कितना है","next":"सरसों","expect":"सरसों का तेल कितना है","writes":0}
+{"suite":"live","area":"rural","id":"live-cancel","first":"रमेश का कितना बाकी है","next":"नहीं रहने दो","expect":"नहीं रहने दो","writes":0}
+{"suite":"live","area":"urban","id":"live-unclear","first":"रमेश का कितना बाकी है","next":"रमेश शर्मा","expect":"रमेश शर्मा","writes":0}
+{"suite":"live","area":"urban","id":"live-private","first":"रमेश का कितना बाकी है","next":"कुमार","expect":"रमेश कुमार का उधार","writes":0}
+{"suite":"live","area":"urban","id":"live-switch","first":"तेल कितना है","next":"दूध कितना है","expect":"दूध कितना है","writes":0}
+{"suite":"desktop","area":"rural","id":"local-delivery","input":{"kind":"purchase","item":"Aata","quantity":"10 kg","rate":"30.00","sell":"40","threshold":"5 kg","basis":"KILO","party":"Shyam","amount":"100"},"due":"200.00"}
+{"suite":"desktop","area":"rural","id":"local-customer","input":{"kind":"customer","party":"Ramesh Kumar"}}
+{"suite":"desktop","area":"rural","id":"local-sale","input":{"kind":"sale","party":"Ramesh Kumar","item":"Aata","quantity":"dedh kg","amount":"10","upi":"20"},"due":"50.00"}
+{"suite":"desktop","area":"urban","id":"local-cash","input":{"kind":"repay","party":"Ramesh Kumar","amount":"30"},"due":"20.00"}
+{"suite":"desktop","area":"urban","id":"local-claim","input":{"kind":"repay","party":"Ramesh Kumar","amount":"1"},"error":"CHECK_PAYMENT"}
+{"suite":"desktop","area":"urban","id":"local-low","input":{"kind":"sale","party":"Ramesh Kumar","item":"Aata","quantity":"4 kg","amount":"160"},"due":"20.00"}
+{"suite":"desktop","area":"urban","id":"local-vendor","input":{"kind":"pay","party":"Shyam","amount":"99.50"},"due":"100.50"}

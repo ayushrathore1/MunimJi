@@ -33,3 +33,9 @@
 **Choice** · Load Vosk Hindi on request, process mic audio in memory, and reuse the read-only lookup rules. Speak with a local system voice. Require a separate tap to read a balance or pending receipt aloud.
 **Alternatives** · Browser speech recognition can use a server and local Hindi support varies. Cloud recognition would send audio off-device. Typing stays available if voice fails.
 **Revisit** · Desktop Chromium used roughly 344 MiB more aggregate RSS after one synthetic question. Measure on a 4 GB Android phone in a noisy shop before expanding grammar or enabling continuous listening.
+
+# 007 · Private desktop ledger and opt-in live Hindi questions
+**Date** · 2026-12-30
+**Choice** · Keep the public site fictional. Serve the laptop UI on loopback with a per-launch token, Kotlin/Room v2 and [Sealite](https://github.com/pasichDev/sealite) SQLCipher. Use [vad-web](https://github.com/ricky0123/vad) with Silero, Vosk and local speech synthesis. Stop the mic for playback. Only an explicit form confirmation can post.
+**Alternatives** · One-shot endpointing cut some phrases short. [LiveKit](https://github.com/livekit/agents) and [Pipecat](https://github.com/pipecat-ai/pipecat) offer richer server integrations but add a service to operate for this offline pilot.
+**Revisit** · A synthetic two-turn Linux Chromium run loaded voice in 6.72 s and added about 404 MiB aggregate RSS over the open dialog. Other runs missed words. Measure latency, peak memory, battery and accuracy on physical Windows and 4 GB Android devices in shop noise before wider rollout.

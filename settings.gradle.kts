@@ -13,3 +13,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "MunimJi"
 include(":android:core:ledger", ":android:core:database")
+include(":desktop")

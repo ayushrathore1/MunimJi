@@ -1,0 +1,170 @@
+.talkBar {
+    flex-wrap: wrap;
+}
+.talkBar button {
+    min-width: 112px;
+    line-height: 1.2;
+}
+.local {
+    max-width: 1120px;
+    margin: auto;
+    padding: 0 clamp(14px, 3vw, 36px) 48px;
+    overflow-wrap: anywhere;
+}
+.localHead,
+.localIntro,
+.localRow,
+.local h2 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.localHead {
+    padding: 20px 0;
+    color: var(--green);
+    border-bottom: 1px solid #dae5df;
+}
+.localHead b {
+    font-size: 22px;
+    letter-spacing: -1px;
+}
+.localHead button:first-of-type {
+    margin-left: auto;
+}
+.localHead button {
+    height: 39px;
+    padding: 0 12px;
+}
+.localIntro {
+    justify-content: space-between;
+    margin: 28px 0;
+    flex-wrap: wrap;
+}
+.localIntro span,
+.local p,
+.local small {
+    color: #526a60;
+    font-size: 13px;
+    line-height: 1.5;
+}
+.localGrid {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    gap: 18px;
+    margin-bottom: 18px;
+}
+.localGrid.data {
+    grid-template-columns: repeat(3, 1fr);
+}
+.localCard {
+    background: white;
+    min-width: 0;
+    padding: clamp(16px, 2.3vw, 26px);
+    border-radius: 18px;
+    border: 1px solid #dce7e0;
+    box-shadow: 0 3px 8px #12362704;
+}
+.local h2 {
+    font-size: 18px;
+    color: #165844;
+    margin: 0 0 14px;
+}
+.local form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    align-items: end;
+}
+.local label {
+    font-weight: 620;
+    font-size: 13px;
+    display: grid;
+    gap: 7px;
+}
+.local input,
+.local select {
+    min-width: 0;
+    width: 100%;
+    background: #fbfdfc;
+    color: #182f28;
+    border: 1px solid #c7d6cf;
+    border-radius: 10px;
+    padding: 11px;
+    font-size: 15px;
+    font-weight: 450;
+    height: 46px;
+}
+.local .unlock {
+    max-width: 440px;
+    margin: 9vh auto;
+}
+.unlock svg {
+    color: var(--green);
+    margin-bottom: 18px;
+}
+.local .unlock form,
+.localGrid .localCard:nth-child(2) form {
+    grid-template-columns: 1fr;
+}
+.local form p {
+    margin: 0;
+}
+.localTabs {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 22px;
+}
+.localTabs button {
+    padding: 9px 11px;
+    background: #f3f6f4;
+    font-size: 13px;
+    font-weight: 640;
+    border-radius: 9px;
+}
+.localTabs button[aria-pressed="true"] {
+    background: #d6f3e7;
+    color: #07503d;
+}
+.localRow {
+    justify-content: space-between;
+    border-top: 1px solid var(--border);
+    padding: 13px 0;
+    font-size: 14px;
+}
+.localRow b {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+.localRow small {
+    display: block;
+    font-weight: 480;
+}
+.localRow .lowFlag {
+    color: #ae4909;
+}
+.local .localNotice {
+    background: #f3f8ec;
+    border-radius: 10px;
+    padding: 12px;
+    color: #254b3c;
+    font-weight: 620;
+}
+@media (max-width: 760px) {
+    .localGrid,
+    .localGrid.data {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .localHead small {
+        display: none;
+    }
+    .local form {
+        grid-template-columns: 1fr;
+    }
+    .localHead {
+        gap: 6px;
+    }
+    .localHead button {
+        padding: 0 9px;
+    }
+}

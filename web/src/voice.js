@@ -23,7 +23,10 @@ export function voiceAnswer(transcript) {
                 .replace(" pcs", name === "Cooking oil" ? " बोतलें" : " पैकेट");
             return reply(
                 hindi + " उपलब्ध है। " + units + "।",
-                name + " in stock. " + quantity.replace(" L", " litres").replace(" pcs", " pieces") + ".",
+                name +
+                    " in stock. " +
+                    quantity.replace(" L", " litres").replace(" pcs", " pieces") +
+                    ".",
             );
         }
         case "choose":
@@ -57,4 +60,16 @@ export function voiceAnswer(transcript) {
                 en: "I didn't catch that. Ask about one item or customer.",
             };
     }
+}
+
+// A short answer can only select an option from the immediately preceding turn.
+export function followUp(kind, text) {
+    const word = text.trim();
+    if (kind === "choose" && /^(रमेश )?(कुमार|यादव)$/.test(word))
+        return "रमेश " + word.split(" ").at(-1) + " का उधार";
+    if (kind === "oils") {
+        if (/^(सरसों|सरसों का)$/.test(word)) return "सरसों का तेल कितना है";
+        if (/^(बोतल|बोतल वाला)$/.test(word)) return "बोतल वाला तेल कितना है";
+    }
+    return text;
 }

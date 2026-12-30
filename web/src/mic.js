@@ -14,6 +14,10 @@ const grammar = JSON.stringify([
     "रमेश का उधार कितना है",
     "रमेश कुमार",
     "रमेश यादव",
+    "कुमार",
+    "यादव",
+    "सरसों",
+    "बोतल वाला",
     "मोहन का कितना उधार है",
     "मोहन की यू पी आई पेंडिंग है",
     "सुनीता का खाता",
@@ -42,7 +46,11 @@ function loadRuntime() {
 }
 
 export async function loadHindi(signal) {
-    const Vosk = await loadRuntime();
+    const [Vosk, { detector }] = await Promise.all([
+        loadRuntime(),
+        import(new URL("./voice/detector.js", location.href).href),
+    ]);
+    const newTurn = await detector(signal);
     signal.throwIfAborted();
     return new Promise((resolve, reject) => {
         const model = new Vosk.Model(
@@ -56,12 +64,12 @@ export async function loadHindi(signal) {
         signal.addEventListener("abort", fail, { once: true });
         model.worker.onerror = fail;
         model.on("error", fail);
-        model.on("load", (m) => (m.result ? resolve(model) : fail()));
+        model.on("load", (m) => (m.result ? resolve({ model, newTurn }) : fail()));
     });
 }
 
 // One turn owns one stream. Cancel also covers a permission prompt resolved after closing.
-export function listen(model, { partial, answer, error, started }) {
+export function listen({ model, newTurn }, { answer, error, started }) {
     const ctx = new AudioContext({ sampleRate: 16000 });
     let stream,
         node,
@@ -69,6 +77,7 @@ export function listen(model, { partial, answer, error, started }) {
         recognizer,
         stopped = false,
         finishing = false;
+    const vad = newTurn();
     let timer;
     function disconnect() {
         clearTimeout(timer);
@@ -83,6 +92,7 @@ export function listen(model, { partial, answer, error, started }) {
     function cancel() {
         if (stopped) return;
         stopped = true;
+        vad.cancel();
         disconnect();
         recognizer?.remove();
     }
@@ -91,12 +101,32 @@ export function listen(model, { partial, answer, error, started }) {
         cancel();
         error(reason?.name === "NotAllowedError" ? "denied" : "failed");
     }
-    function finish() {
-        if (stopped || finishing || !recognizer) return;
+    function detected({ audio }) {
+        if (!audio || stopped || finishing) return;
         finishing = true;
         disconnect();
-        timer = setTimeout(fail, 4000);
+        vad.cancel();
+        timer = setTimeout(fail, 8000);
+        recognizer = new model.KaldiRecognizer(16000, grammar);
+        recognizer.on("result", ({ result }) => {
+            if (stopped) return;
+            cancel();
+            answer(result.text);
+        });
+        recognizer.on("error", fail);
+        recognizer.acceptWaveformFloat(audio, 16000);
         recognizer.retrieveFinalResult();
+    }
+    function finish() {
+        if (stopped || finishing) return;
+        disconnect();
+        vad.finish(detected)
+            .then(() => {
+                if (stopped || finishing) return;
+                cancel();
+                answer("");
+            })
+            .catch(fail);
     }
     async function open() {
         try {
@@ -110,21 +140,15 @@ export function listen(model, { partial, answer, error, started }) {
                 },
             });
             if (stopped) return disconnect();
-            recognizer = new model.KaldiRecognizer(ctx.sampleRate, grammar);
-            recognizer.on("partialresult", ({ result }) => {
-                if (!stopped && result.partial) partial(result.partial);
-            });
-            recognizer.on("result", ({ result }) => {
-                if (stopped || (!result.text && !finishing)) return;
-                cancel();
-                answer(result.text);
-            });
-            recognizer.on("error", fail);
             source = ctx.createMediaStreamSource(stream);
             // Feed mono PCM straight to the worker. Leave the output silent.
             node = ctx.createScriptProcessor(2048, 1, 1);
             node.onaudioprocess = (event) => {
-                if (!stopped && !finishing) recognizer.acceptWaveform(event.inputBuffer);
+                if (stopped || finishing) return;
+                // Batch main-thread callbacks while retaining Silero's 32 ms frame size.
+                const pcm = event.inputBuffer.getChannelData(0);
+                for (let i = 0; i < pcm.length; i += 512)
+                    vad.push(pcm.slice(i, i + 512), detected).catch(fail);
             };
             source.connect(node);
             node.connect(ctx.destination);

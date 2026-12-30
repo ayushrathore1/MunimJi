@@ -4,9 +4,23 @@
 
 [**Open the live MunimJi demo ↗**](https://munimji-one.vercel.app/) · [Web preview source](web/)
 
-Open **Ask MunimJi**, tap **Enable Hindi voice** (about 51 MB), then **Speak in Hindi**. Try “आटा कितना बचा है?” or “रमेश का कितना बाकी है?” You can also type without enabling the microphone.
+Open **Ask MunimJi**, tap **Enable Hindi voice** (about 64 MB of uncompressed assets), then **Live conversation** or **Speak in Hindi**. Try “आटा कितना बचा है?” or “रमेश का कितना बाकी है?” You can also type without enabling the microphone.
 
 The demo uses fictional shop data. It processes microphone audio on the device and saves no recordings or entries. Spoken replies require a local Hindi or English voice. For privacy, tap **Read aloud** to hear amounts.
+
+## Private laptop pilot
+
+The [desktop launcher](desktop/) starts a separate shop on a random port at `127.0.0.1`. It uses the Kotlin ledger and Room v2 with [Sealite](https://github.com/pasichDev/sealite) and SQLCipher. Nothing syncs with the public demo. The local API checks the host, origin and a random per-launch token. Keep the terminal link private. Anyone with access to the unlocked session can see or change the shop.
+
+1. On Windows x64, install Java 21 or later, extract the entire distribution and run `Start-MunimJi.cmd`. Keep the terminal open. Open its private link in Chrome if needed.
+2. Create a unique passphrase with at least 12 characters. **There is no password reset.** The shop starts empty. After a clean shutdown, back up the entire `%USERPROFILE%\.munimji` directory privately.
+3. Choose **Receive stock**, enter a supplier, item, unit cost, selling price and quantity such as `10 kg`. Optionally set a low-stock threshold such as `5 kg`. Review, then confirm within 30 seconds.
+4. Add a uniquely named customer. Try a sale of `dedh kg`, a cash collection or a supplier payment. Pending UPI remains due. Check the preview before confirming. Cancel discards the draft.
+5. Ask about a saved item, e.g. “आटा कितना बचा है?” for Aata. Voice is read-only and uses a small Hindi vocabulary. Type unfamiliar names. Use **Lock** before leaving the laptop.
+
+This pilot supports single-item forms. It has no undo, cloud backup or UPI settlement. Test with fictional records first. It does not import an existing Android database. The public site has no route to this database.
+
+To build the laptop distribution, first run the web build below, then use JDK 21 and `./gradlew :desktop:installDist :desktop:distZip`. On Windows use `gradlew.bat`. The ZIP is in `desktop/build/distributions/`. Run `python desktop/test_browser.py` after installDist with Playwright and Chromium for the disposable shop test.
 
 ## Android app
 
@@ -38,7 +52,7 @@ Known questions work offline once the page has loaded. After a successful sugges
 
 ### Ask by voice
 
-The first tap loads the [Vosk Hindi 0.22 model](https://alphacephei.com/vosk/models) and [browser runtime](https://github.com/ccoreilly/vosk-browser). The second requests the mic for one question. Pause for a reply, tap **Done** or **Cancel**. Listening stops after 12 seconds. Closing the dialog, typing or hiding the tab releases the voice model. This is push-to-talk and has no background wake word.
+The first tap loads the [Vosk Hindi 0.22 model](https://alphacephei.com/vosk/models) and [browser runtime](https://github.com/ccoreilly/vosk-browser). [vad-web](https://github.com/ricky0123/vad) uses Silero VAD to separate speech from pauses. In **Live conversation**, pause after each question. The mic stops before playback and reopens after the local voice finishes. Try “तेल कितना है?” followed by “सरसों”. Use **End live** to stop. Each turn listens for up to 12 seconds and the session lasts up to 90 seconds. Silence, a private answer or missing speech output also ends hands-free mode. **Speak in Hindi** takes one turn. Closing the dialog, changing the typed question or hiding the tab releases the model. There is no background wake word or simultaneous talking over replies.
 
 The model uses a limited Hindi vocabulary. Check the transcript, especially for names. A local Hindi voice is preferred, with local English or text as fallback. Audio stays in memory. Once loaded, recognition works offline while this dialog remains open. Use HTTPS or localhost for microphone access. A fresh load may require a connection.
 

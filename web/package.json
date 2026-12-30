@@ -15,6 +15,7 @@
   },
   "devDependencies": {
     "@cloudrumbles/indic-transliterate": "1.2.2",
+    "@ricky0123/vad-web": "0.0.31",
     "esbuild": "0.25.12",
     "fflate": "0.8.2",
     "onnxruntime-web": "1.22.0",

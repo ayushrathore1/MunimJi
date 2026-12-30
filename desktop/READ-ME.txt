@@ -1,0 +1,16 @@
+MunimJi | Private laptop pilot | Windows x64, Java 21 or later
+
+Extract everything. Double-click Start-MunimJi.cmd, keep its window open and use Chrome.
+If the browser does not open, copy the private link printed in that window into Chrome.
+Do not share this link. Close the terminal when done. Lock before leaving your laptop.
+Create a unique passphrase of at least 12 characters. Keep it safe. No password recovery.
+Your encrypted Room ledger lives at %USERPROFILE%\.munimji\shop.db on this PC.
+After a clean shutdown, back up the entire .munimji folder to a private drive.
+
+Start with sample entries in a test Windows profile. This is a pilot. No cloud sync,
+UPI verification, undo or account recovery. Test before using it as a business record.
+Receive stock with its cost and selling price. Add a customer, then review a sale.
+Use quantities like 10 kg, 500 g or dedh kg. Confirm only after checking the preview.
+Voice questions are read-only. Enable Hindi voice and choose one turn or a live session.
+Speech output requires a local Hindi or English system voice. All models are bundled.
+See web/licenses.txt and the JAR metadata for third-party notices.

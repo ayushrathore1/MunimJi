@@ -1,3 +1,4 @@
+import { LocalShop } from "./LocalShop.jsx";
 import { createRoot } from "react-dom/client";
 import { useEffect, useState } from "react";
 import {
@@ -606,4 +607,4 @@ function Report() {
         </section>
     );
 }
-createRoot(document.getElementById("root")).render(<App />);
+createRoot(document.getElementById("root")).render(document.querySelector("meta[name=munimji-local]") ? <LocalShop /> : <App />);

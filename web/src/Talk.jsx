@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Mic, Download, Volume2, Square, X } from "lucide-react";
 import { useShop } from "./Shared.jsx";
-import { localVoice, voiceAnswer } from "./voice.js";
+import { localVoice, voiceAnswer, followUp } from "./voice.js";
 import { listen, loadHindi } from "./mic.js";
 
-export function Talk({ onBegin }) {
+export function Talk({ onBegin, resolve = voiceAnswer }) {
     const { t, hi } = useShop();
+    const local = resolve !== voiceAnswer;
     const [state, setState] = useState("idle");
     const [heard, setHeard] = useState("");
     const [reply, setReply] = useState(null);
@@ -15,6 +16,14 @@ export function Talk({ onBegin }) {
         turn = useRef(),
         speech = useRef();
 
+    const session = useRef(null);
+    const [live, setLive] = useState(false);
+    function endLive() {
+        clearTimeout(session.current?.timeout);
+        clearTimeout(session.current?.resume);
+        session.current = null;
+        setLive(false);
+    }
     function silence() {
         if (speech.current) {
             speech.current.onend = speech.current.onerror = null;
@@ -24,6 +33,7 @@ export function Talk({ onBegin }) {
         setSound("");
     }
     function stop() {
+        endLive();
         turn.current?.cancel();
         turn.current = null;
         silence();
@@ -47,30 +57,41 @@ export function Talk({ onBegin }) {
         };
     }, []);
 
-    function speak(answer) {
+    function speak(answer, next = false) {
         silence();
         const synth = window.speechSynthesis;
         const voice = localVoice(synth?.getVoices() || []);
-        if (!voice) return setSound("unavailable");
+        if (!voice) {
+            endLive();
+            return setSound("unavailable");
+        }
         const line = new SpeechSynthesisUtterance(/^hi/i.test(voice.lang) ? answer.hi : answer.en);
         line.voice = voice;
         line.lang = voice.lang;
         speech.current = line;
-        line.onend = () => setSound("");
-        line.onerror = () => setSound("unavailable");
+        line.onend = () => {
+            setSound("");
+            speech.current = null;
+            if (next && session.current) session.current.resume = setTimeout(() => record(answer), 350);
+        };
+        line.onerror = () => {
+            endLive();
+            setSound("unavailable");
+        };
         setSound("speaking");
         synth.speak(line);
     }
-    function respond(text) {
+    function respond(text, previous, selected) {
         setHeard(text.replaceAll("[unk]", "…"));
         turn.current = null;
         setState("ready");
-        const answer = voiceAnswer(text);
+        const answer = selected || resolve(followUp(previous?.kind, text), previous);
         setReply(answer);
         silence();
-        if (answer.auto) speak(answer);
+        if (!text || !answer.auto || answer.kind === "cancel") endLive();
+        if (answer.auto) speak(answer, true);
     }
-    async function start() {
+    async function start(continuous = false) {
         onBegin();
         stop();
         setReply(null);
@@ -94,39 +115,62 @@ export function Talk({ onBegin }) {
                     setState("ready");
                 }
             } catch {
-                if (!control.signal.aborted) setState("loadError");
+                if (!control.signal.aborted) {
+                    control.abort();
+                    setState("loadError");
+                }
             } finally {
                 clearTimeout(timeout);
             }
             return;
         }
+        if (continuous) {
+            session.current = { timeout: setTimeout(stop, 90000) };
+            setLive(true);
+        }
+        record();
+    }
+    function record(previous) {
+        if (previous && !session.current) return;
+        setReply(null);
+        setHeard("");
         setState("request");
         try {
             turn.current = listen(model.current, {
-                partial: (part) => setHeard(part.replaceAll("[unk]", "…")),
-                answer: respond,
-                error: setState,
+                answer: (text) => respond(text, previous),
+                error: (reason) => {
+                    endLive();
+                    setState(reason);
+                },
                 started: () => setState("listening"),
             });
         } catch {
+            endLive();
             setState("failed");
         }
     }
     const busy = ["loading", "request", "listening"].includes(state);
     const notes = {
-        idle: t(
-            "First download ≈51 MB · Mic stays off until you tap Speak.",
-            "पहली बार लगभग 51 MB · बोलें दबाने तक माइक बंद रहेगा।",
-        ),
+        idle: local
+            ? t(
+                  "Included on this laptop · Enable voice, then choose a mic mode.",
+                  "आवाज़ पैक लैपटॉप पर है। चालू करके माइक मोड चुनें।",
+              )
+            : t(
+                  "First download ≈65 MB · Mic stays off until you tap Speak.",
+                  "पहली बार लगभग 65 MB · बोलें दबाने तक माइक बंद रहेगा।",
+              ),
         loading: t(
             "Preparing Hindi recognition on this device…",
             "इस डिवाइस पर हिंदी की तैयारी हो रही है…",
         ),
-        ready: t(
-            "Try “Tel kitna hai?” · Audio stays on this device.",
-            "पूछें “तेल कितना है?” · आवाज़ इसी डिवाइस पर रहती है।",
-        ),
-        request: t("Allow microphone access to ask one question.", "एक सवाल के लिए माइक की अनुमति दें।"),
+        ready: local
+            ? t("Ask about an item saved in your shop.", "अपनी दुकान के किसी सामान के बारे में पूछें।")
+            : t(
+                  "Try “Tel kitna hai?” · Audio stays on this device.",
+                  "पूछें “तेल कितना है?” · आवाज़ इसी डिवाइस पर रहती है।",
+              ),
+        request: t("Allow microphone access to speak.", "बोलने के लिए माइक की अनुमति दें।"),
         listening: t(
             "Listening… Pause for a reply, or tap Done.",
             "सुन रहा हूँ… जवाब के लिए रुकें या पूरा हुआ दबाएँ।",
@@ -143,16 +187,18 @@ export function Talk({ onBegin }) {
             "Voice input unavailable in this browser. Type below.",
             "इस ब्राउज़र में माइक उपलब्ध नहीं है। नीचे लिखें।",
         ),
-        loadError: t(
-            "Voice pack unavailable. Reconnect or type below.",
-            "वॉइस पैक नहीं मिला। इंटरनेट जाँचें या नीचे लिखें।",
-        ),
+        loadError: local
+            ? t("Check the extracted voice files or type below.", "वॉइस फ़ाइल जाँचें या नीचे लिखें।")
+            : t(
+                  "Voice pack unavailable. Reconnect or type below.",
+                  "वॉइस पैक नहीं मिला। इंटरनेट जाँचें या नीचे लिखें।",
+              ),
     };
     return (
         <div className="talk">
             <div className="talkBar">
-                {!busy && (
-                    <button className="primary" onClick={start}>
+                {!busy && !live && (
+                    <button className="primary" onClick={() => start()}>
                         {model.current ? (
                             <>
                                 <Mic size={18} />
@@ -166,13 +212,24 @@ export function Talk({ onBegin }) {
                         )}
                     </button>
                 )}
+                {!busy && !live && model.current && (
+                    <button className="secondary" onClick={() => start(true)}>
+                        {t("Live conversation", "लगातार बात करें")}
+                    </button>
+                )}
+                {live && (
+                    <button className="secondary" onClick={stop}>
+                        <Square size={13} />
+                        {t("End live", "बात रोकें")}
+                    </button>
+                )}
                 {state === "listening" && (
                     <button className="primary" onClick={() => turn.current.finish()}>
                         <Square size={14} />
                         {t("Done", "पूरा हुआ")}
                     </button>
                 )}
-                {busy && (
+                {busy && !live && (
                     <button
                         className="secondary"
                         onClick={() => {
@@ -185,6 +242,19 @@ export function Talk({ onBegin }) {
                     </button>
                 )}
             </div>
+            {model.current && (
+                <small>
+                    {live
+                        ? t(
+                              "Live · Mic resumes after each reply. Stops after 90 seconds.",
+                              "लाइव · जवाब के बाद फिर सुनूँगा। सीमा 90 सेकंड।",
+                          )
+                        : t(
+                              "Live listens again after each reply for up to 90 seconds.",
+                              "लाइव में 90 सेकंड तक हर जवाब के बाद फिर सुनूँगा।",
+                          )}
+                </small>
+            )}
             <small role="status">{notes[state]}</small>
             {heard && <p lang="hi">“{heard}”</p>}
             {reply && (
@@ -192,31 +262,67 @@ export function Talk({ onBegin }) {
                     <strong>{hi ? reply.hi : reply.en}</strong>
                     {reply.kind === "choose" && (
                         <>
-                            <button onClick={() => respond("रमेश कुमार का उधार")}>
+                            <button
+                                onClick={() => {
+                                    stop();
+                                    respond("रमेश कुमार का उधार");
+                                }}
+                            >
                                 Ramesh Kumar · Azad Nagar
                             </button>
-                            <button onClick={() => respond("रमेश यादव का उधार")}>
+                            <button
+                                onClick={() => {
+                                    stop();
+                                    respond("रमेश यादव का उधार");
+                                }}
+                            >
                                 Ramesh Yadav · Gandhi Chowk
                             </button>
                         </>
                     )}
                     {reply.kind === "oils" && (
                         <>
-                            <button onClick={() => respond("सरसों का तेल कितना है")}>
+                            <button
+                                onClick={() => {
+                                    stop();
+                                    respond("सरसों का तेल कितना है");
+                                }}
+                            >
                                 {t("Mustard oil", "सरसों का तेल")}
                             </button>
-                            <button onClick={() => respond("बोतल वाला तेल कितना है")}>
+                            <button
+                                onClick={() => {
+                                    stop();
+                                    respond("बोतल वाला तेल कितना है");
+                                }}
+                            >
                                 {t("Cooking oil", "खाना पकाने का तेल")}
                             </button>
                         </>
                     )}
+                    {reply.options?.map((o) => (
+                        <button
+                            key={o.label}
+                            onClick={() => {
+                                stop();
+                                respond(o.label, null, o.answer);
+                            }}
+                        >
+                            {o.label}
+                        </button>
+                    ))}
                     {sound === "speaking" ? (
-                        <button onClick={silence}>
+                        <button onClick={stop}>
                             <Square size={13} />
                             {t("Stop reply", "जवाब रोकें")}
                         </button>
                     ) : (
-                        <button onClick={() => speak(reply)}>
+                        <button
+                            onClick={() => {
+                                stop();
+                                speak(reply);
+                            }}
+                        >
                             <Volume2 size={16} />
                             {t("Read aloud", "सुनें")}
                         </button>

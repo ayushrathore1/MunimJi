@@ -73,7 +73,15 @@ const encoded = browser.match(/createBase64WorkerFactory\('([^']+)'/)[1];
 const source = Buffer.from(encoded, "base64").toString();
 const memory = source.replace("this.Vosk.FS.mount(this.Vosk.IDBFS, {}, storagePath);", "");
 if (source === memory) throw Error("Review Vosk worker storage");
-await writeFile("build/voice/vosk.js", browser.replace(encoded, Buffer.from(memory).toString("base64")));
+// Emscripten needs dynamic code generation. Give only this isolated worker that
+// permission on the private server. The page retains its stricter policy.
+const factory = "createBase64WorkerFactory('" + encoded + "', null, false)";
+if (!browser.includes(factory)) throw Error("Review Vosk worker format");
+await writeFile("build/voice/recognizer.js", memory);
+await writeFile(
+    "build/voice/vosk.js",
+    browser.replace(factory, 'function(options){return new Worker("./voice/recognizer.js",options)}'),
+);
 const out = tar.pack();
 const compressed = pipeline(
     out,
@@ -88,8 +96,18 @@ for (const [path, data] of Object.entries(unzipSync(archive))) {
 out.finalize();
 await compressed;
 notices.push(
-    "Vosk Browser by Ciaran O'Reilly (modified to use memory storage) and Vosk Hindi 0.22 by Alpha Cephei (repacked from ZIP)\n" +
+    "Vosk Browser by Ciaran O'Reilly (modified to use a standalone worker and memory storage) and Vosk Hindi 0.22 by Alpha Cephei (repacked from ZIP)\n" +
         (await readFile("src/Apache-2.0.txt", "utf8")),
     "uuid\n" + (await readFile("node_modules/uuid/LICENSE.md", "utf8")),
 );
+notices.push(await readFile("src/voice-notices.txt", "utf8"));
 await writeFile("build/licenses.txt", notices.join("\n"));
+await build({
+    entryPoints: ["src/detector.js"],
+    bundle: true,
+    format: "esm",
+    minify: true,
+    external: ["../spelling/ort.wasm.min.mjs"],
+    outfile: "build/voice/detector.js",
+});
+await copyFile("node_modules/@ricky0123/vad-web/dist/silero_vad_v5.onnx", "build/voice/silero.onnx");
