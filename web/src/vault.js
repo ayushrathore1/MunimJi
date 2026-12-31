@@ -63,7 +63,7 @@ export async function unseal(file, key) {
     return json;
 }
 
-// Only publishable keys may enter the browser build. OTPs and access tokens stay in memory.
+// Only publishable keys may enter the browser build. Passwords and access tokens stay in memory.
 export function cloudClient(url, apiKey) {
     if (!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url) || !/^sb_publishable_[a-zA-Z0-9_-]+$/.test(apiKey))
         return null;
@@ -80,7 +80,16 @@ export function cloudClient(url, apiKey) {
             body: binary ? body : JSON.stringify(body),
             signal: AbortSignal.timeout(30000),
         });
-        if (!res.ok) throw Error("CLOUD_" + res.status);
+        if (!res.ok) {
+            if (path.startsWith("/auth/")) {
+                const {code} = await res.json().catch(() => ({}));
+                if (res.status === 429) throw Error("RATE_LIMIT");
+                if (code === "email_not_confirmed") throw Error("CONFIRM_EMAIL");
+                throw Error(path.startsWith("/auth/v1/signup") ? "SIGNUP_FAILED" : "LOGIN_FAILED");
+            }
+            throw Error("CLOUD_" + res.status);
+        }
+        if (res.status === 204) return;
         return body ? res.json() : res.blob();
     }
     const bucket = "/storage/v1/object/";
@@ -89,8 +98,15 @@ export function cloudClient(url, apiKey) {
         return "munimji-v1/" + session.user.id + "/" + name;
     };
     return {
-        send: (email) => request("/auth/v1/otp", { email, create_user: true }),
-        login: (email, token) => request("/auth/v1/verify", { email, token, type: "email" }),
+        signup: async (email, password) => {
+            await request("/auth/v1/signup", { email, password });
+        },
+        login: async (email, password) => {
+            const {access_token, user, expires_in} = await request("/auth/v1/token?grant_type=password", { email, password });
+            if (!user?.id || !access_token) throw Error("LOGIN_FAILED");
+            return { access_token, user: {id:user.id,email:user.email}, expires_in };
+        },
+        logout: session => request("/auth/v1/logout?scope=local", {}, session),
         list: (session) =>
             request(
                 bucket + "list/munimji-v1",

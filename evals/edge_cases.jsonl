@@ -102,3 +102,9 @@
 {"suite":"voice-pack","area":"urban","id":"damaged-200","expected":"REPAIR_PART"}
 {"suite":"voice-pack","area":"urban","id":"cancel-before-permission","expected":"NO_MIC"}
 {"suite":"voice-pack","area":"urban","id":"detector-unavailable","expected":"LOCAL_FALLBACK"}
+{"suite":"hindi-reply","id":"english-screen-hindi-answer","area":"urban","expected":"HI"}
+{"suite":"hindi-reply","id":"no-installed-hindi-voice","area":"rural","expected":"LOCAL_WAV"}
+{"suite":"hindi-reply","id":"offline-after-reload","area":"rural","expected":"LOCAL_WAV"}
+{"suite":"hindi-reply","id":"rupees-paise","area":"rural","expected":"40 रुपये 5 पैसे"}
+{"suite":"hindi-reply","id":"mute-and-interrupt","area":"urban","expected":"STOP"}
+{"suite":"hindi-reply","id":"unconfirmed-email-login","area":"urban","expected":"RETRY"}

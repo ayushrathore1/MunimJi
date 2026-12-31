@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Mic, MicOff, Send, Volume2, X, Check, RotateCcw, AlertTriangle, Sparkles, ShieldCheck, Radio } from "lucide-react";
+import { Mic, MicOff, Send, Volume2, VolumeX, X, Check, RotateCcw, AlertTriangle, Sparkles, ShieldCheck, Radio } from "lucide-react";
 import {
     parseHinglish,
     rupeesToPaise,
@@ -13,7 +13,7 @@ import {
     proportional,
     UNIT_BASIS,
 } from "./pwaLedger.js";
-import { localVoice } from "./voice.js";
+import { createSpeaker, spokenHindi } from "./hindiReply.js";
 import { buildShopGrammar, loadHindi, listen } from "./mic.js";
 import {
     commitCustomer,
@@ -22,40 +22,20 @@ import {
     computeMetrics,
 } from "./storage.js";
 
-function speakText(text, onEnd = null) {
-    try {
-        const synth = window.speechSynthesis;
-        if (!synth) {
-            onEnd?.();
-            return;
-        }
-        synth.cancel();
-        const voices = synth.getVoices() || [];
-        const picked = localVoice(voices);
-        // Do not pass a shop balance to a remote default speech service.
-        if (!picked) {
-            onEnd?.();
-            return;
-        }
-        const utter = new SpeechSynthesisUtterance(text);
-        utter.voice = picked;
-        utter.lang = picked.lang;
-        utter.rate = 1.0;
-        utter.onend = () => onEnd?.();
-        utter.onerror = () => onEnd?.();
-        synth.speak(utter);
-    } catch {
-        onEnd?.();
-    }
-}
-
 export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = "" }) {
     const t = (en, h) => (hi ? h : en);
+    const [speaker] = useState(createSpeaker);
+    const [sound,setSound] = useState("");
+    const [muted,setMuted] = useState(() => {
+        try { return localStorage.getItem("munimji.mute") === "yes"; } catch { return false; }
+    });
+    const mutedRef = useRef(muted);
     const [phase, setPhase] = useState("IDLE"); // IDLE | LISTENING | UNDERSTANDING | CLARIFYING | DRAFT_READBACK | CONFIRMED | CANCELLED
     const [input, setInput] = useState(initialPrompt);
     const [messages, setMessages] = useState(() => [
         {
             role: "assistant",
+            spoken: "नमस्ते! बिक्री, उधार, वसूली या स्टॉक के बारे में पूछिए।",
             text: t(
                 "Try “Ramesh ke naam 500 rupaye udhaar likh do”. I’ll read it back before you save.",
                 "नमस्ते! हिंदी या हिंग्लिश में बिक्री, उधार, वसूली, खरीद या कोई सवाल बोलें या लिखें।",
@@ -106,6 +86,7 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
             document.removeEventListener("visibilitychange",hide);
             liveRef.current = false;
             stopMic();
+            speaker.close();
             voskAbortRef.current?.abort();
             voskModelRef.current?.model?.worker?.terminate();
             voskModelRef.current = null;
@@ -134,7 +115,7 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
             // ignore
         }
         recRef.current = null;
-        window.speechSynthesis?.cancel();
+        speaker.cancel();
         if (rafRef.current) cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
         streamRef.current?.getTracks().forEach((tr) => tr.stop());
@@ -265,8 +246,9 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
     }
 
     function startListening(continuous = false) {
+        if (!mutedRef.current) speaker.prepare();
         setMicError("");
-        window.speechSynthesis?.cancel();
+        speaker.cancel();
         if (engineMode === "offline") {
             startOfflineListening(continuous);
             return;
@@ -335,17 +317,21 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
 
     function announce(enText, hiText, allowFollowUp = true) {
         const text = hi ? hiText : enText;
-        addMsg("assistant", text);
+        const spoken = spokenHindi(hiText);
+        addMsg("assistant", text, {spoken});
         const token=generation.current;
         clearTimeout(followUp.current);
-        speakText(text, () => {
+        const after = ok => {
             if (token !== generation.current) return;
+            if (!ok) {liveRef.current=false;setLiveMode(false);return;}
             if (allowFollowUp && liveRef.current && engineMode === "offline" && voskModelRef.current) {
                 followUp.current=setTimeout(() => {
                     if (token === generation.current && liveRef.current) startOfflineListening(true);
                 }, 350);
             }
-        });
+        };
+        if (mutedRef.current) after(false);
+        else speaker.say(spoken,setSound,after);
     }
 
     function buildDraftFromParsed(parsed, resolvedCustomer = null, resolvedSupplier = null) {
@@ -553,7 +539,10 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
         setPendingContext(null);
         setDraft(prepareDraft(nextDraft));
         setPhase("DRAFT_READBACK");
-        if (nextDraft.type === "CREDIT" || nextDraft.type === "SALE") {
+        if (nextDraft.type === "CREDIT") {
+            announce(`${nextDraft.customerName}: Bill ${formatPaise(nextDraft.salesPaise)}, Cash ₹0. Total due ${formatPaise(nextDraft.balanceAfterPaise)}. Save it?`,
+                `${nextDraft.customerName} के नाम ${formatPaise(nextDraft.salesPaise)} उधार। कुल बकाया ${formatPaise(nextDraft.balanceAfterPaise)} होगा। क्या सेव कर दूँ?`);
+        } else if (nextDraft.type === "SALE") {
             const cust = nextDraft.customerName || t("Walk-in", "नकद ग्राहक");
             announce(
                 `${cust}: Bill ${formatPaise(nextDraft.salesPaise)}, Cash ${formatPaise(nextDraft.cashPaise)}${nextDraft.pendingUpiPaise ? ", UPI pending " + formatPaise(nextDraft.pendingUpiPaise) : ""}. ${nextDraft.balanceAfterPaise != null ? "Total due " + formatPaise(nextDraft.balanceAfterPaise) + "." : ""} Save it?`,
@@ -629,6 +618,7 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
     }
 
     function handleUtterance(raw) {
+        if (!mutedRef.current) speaker.prepare();
         if (saving.current) return;
         const text = raw.trim();
         if (!text) return;
@@ -806,7 +796,7 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
                 if (matches.length === 1) {
                     const p = matches[0];
                     const left = formatBaseQty(p.stock, p.basis);
-                    announce(`${p.name}: ${left} in stock.`, `${p.name} का ${left} स्टॉक बचा है।`);
+                    announce(`${p.name}: ${left} in stock.`, spokenHindi(`स्टॉक में ${left} ${p.name} है।`, [p]));
                 } else if (matches.length > 1) {
                     setChoices(
                         matches.map((p) => ({
@@ -815,7 +805,7 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
                                 setChoices([]);
                                 announce(
                                     `${p.name}: ${formatBaseQty(p.stock, p.basis)} in stock.`,
-                                    `${p.name} का ${formatBaseQty(p.stock, p.basis)} स्टॉक बचा है।`,
+                                    spokenHindi(`स्टॉक में ${formatBaseQty(p.stock, p.basis)} ${p.name} है।`, [p]),
                                 );
                             },
                         })),
@@ -909,7 +899,7 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
                                         startListening(true);
                                     }
                                 }}
-                                disabled={voskStatus === "loading"} title={t("Hands-free continuous Hindi conversation", "लगातार हिंदी बातचीत")}
+                                disabled={voskStatus === "loading" || muted} title={t("Hands-free continuous Hindi conversation", "लगातार हिंदी बातचीत")}
                             >
                                 <Radio size={13} /> {liveMode ? t("End live", "रोकें") : t("Live", "लाइव")}
                             </button>
@@ -932,6 +922,25 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
                         </button>
                     </div>
                 </div>
+                <div className="voiceReplyBar">
+                    <button type="button" className="pwa-pill-btn" aria-pressed={!muted}
+                        onClick={() => {
+                            const next = !muted;
+                            mutedRef.current = next;
+                            setMuted(next);
+                            try { localStorage.setItem("munimji.mute", next ? "yes" : "no"); } catch { /* Tab only. */ }
+                            liveRef.current = false; setLiveMode(false);
+                            stopMic(); setPhase(draft ? "DRAFT_READBACK" : "IDLE");
+                            if (!next) speaker.say("हिंदी में जवाब चालू हैं।", setSound);
+                        }}>
+                        {muted ? <VolumeX size={15}/> : <Volume2 size={15}/>}
+                        {muted ? t("Replies muted", "आवाज़ बंद") : t("Hindi replies", "हिंदी में जवाब")}
+                    </button>
+                    <small role="status">{sound === "loading" ? t("Preparing audio…", "आवाज़ तैयार हो रही है…") :
+                        sound === "speaking" ? t("Speaking…", "बोल रहा हूँ…") :
+                        sound === "failed" ? t("Connect once and tap the speaker.", "इंटरनेट जोड़कर स्पीकर दबाएँ।") :
+                        muted ? t("Tap to unmute", "चालू करें") : t("On device", "इसी डिवाइस पर")}</small>
+                </div>
                 {engineMode === "online" && (
                     <label style={{ display: "flex", gap: 8, alignItems: "center", padding: "8px 16px", background: "#fff7ed", fontSize: 12, color: "#9a3412", borderBottom: "1px solid #fed7aa" }}>
                         <input
@@ -952,7 +961,7 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
                         else startListening(false)
                     }}>{phase==="LISTENING"?<MicOff size={29}/>:<Mic size={29}/>}</button>
                     <b>{phase==="PREPARING"?t("Allow mic access, then wait for Listening","माइक की अनुमति दें, फिर बोलें"):phase==="LISTENING"?t("Listening · tap to stop","सुन रहा हूँ · रोकने के लिए दबाएँ"):voskStatus==="loading"?t("Preparing Hindi voice…","आवाज़ तैयार हो रही है…"):t("Tap the mic to speak","बोलने के लिए माइक दबाएँ")}</b>
-                    <small>{engineMode==="offline"?t("Hindi · First use needs a 64 MB voice pack","हिंदी · पहली बार 64 MB वॉइस पैक चाहिए"):t("Online · browser speech service","ऑनलाइन · ब्राउज़र वॉइस सेवा")}</small>
+                    <small>{engineMode==="offline"?t("Hindi · First use ≈65 MB + 19 MB if Hindi speech is missing","हिंदी · पहली बार करीब 65 MB, हिंदी आवाज़ न हो तो 19 MB और"):t("Online · browser speech service","ऑनलाइन · ब्राउज़र वॉइस सेवा")}</small>
                 </div>}
                 <div className="va-messages" role="log" aria-live="polite">
                     {messages.map((m, i) => (
@@ -961,7 +970,11 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
                             {m.role === "assistant" && (
                                 <button
                                     className="va-speak"
-                                    onClick={() => speakText(m.text)}
+                                    onClick={() => {
+                                        liveRef.current=false; setLiveMode(false); stopMic();
+                                        setPhase(draft ? "DRAFT_READBACK" : "IDLE");
+                                        speaker.say(m.spoken || m.text, setSound);
+                                    }}
                                     aria-label={t("Read aloud", "सुनें")}
                                 >
                                     <Volume2 size={14} />

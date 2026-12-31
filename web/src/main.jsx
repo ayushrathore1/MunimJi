@@ -614,6 +614,18 @@ if ("serviceWorker" in navigator && !document.querySelector("meta[name=munimji-l
         navigator.serviceWorker.register("./sw.js").catch(() => {});
     });
 }
+// Confirmation links can contain sensitive fragments. Discard them immediately.
+// This app accepts a session only from an explicit password sign-in.
+if (/^#(?:access_token|error|error_code|refresh_token)=/.test(location.hash)) {
+    const failed = new URLSearchParams(location.hash.slice(1)).has("error");
+    history.replaceState(null, "", location.pathname);
+    const notice = document.createElement("button");
+    notice.className = "auth-return";
+    notice.textContent = failed ? "Email link expired or invalid · Dismiss ×" :
+        "Return to your backup screen and sign in · बैकअप में लॉग इन करें ×";
+    notice.onclick = () => notice.remove();
+    document.body.prepend(notice);
+}
 const rootEl = document.getElementById("root");
 const root = createRoot(rootEl);
 let stayInPreview = location.hash === "#preview" || new URLSearchParams(location.search).has("preview");

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Mic, Download, Volume2, Square, X } from "lucide-react";
 import { useShop } from "./Shared.jsx";
-import { localVoice, voiceAnswer, followUp } from "./voice.js";
+import { createSpeaker, spokenHindi } from "./hindiReply.js";
+import { voiceAnswer, followUp } from "./voice.js";
 import { listen, loadHindi } from "./mic.js";
 
 export function Talk({ onBegin, resolve = voiceAnswer }) {
@@ -15,7 +16,7 @@ export function Talk({ onBegin, resolve = voiceAnswer }) {
     const model = useRef(),
         pack = useRef(),
         turn = useRef(),
-        speech = useRef(),
+        speaker = useState(createSpeaker)[0],
         resolveRef = useRef(resolve);
     resolveRef.current = resolve;
 
@@ -28,11 +29,7 @@ export function Talk({ onBegin, resolve = voiceAnswer }) {
         setLive(false);
     }
     function silence() {
-        if (speech.current) {
-            speech.current.onend = speech.current.onerror = null;
-            speech.current = null;
-            window.speechSynthesis?.cancel();
-        }
+        speaker.cancel();
         setSound("");
     }
     function stop() {
@@ -45,6 +42,7 @@ export function Talk({ onBegin, resolve = voiceAnswer }) {
     }
     function release() {
         stop();
+        speaker.close();
         model.current = null;
         pack.current?.abort();
         setState("idle");
@@ -62,27 +60,10 @@ export function Talk({ onBegin, resolve = voiceAnswer }) {
 
     function speak(answer, next = false) {
         silence();
-        const synth = window.speechSynthesis;
-        const voice = localVoice(synth?.getVoices() || []);
-        if (!voice) {
-            endLive();
-            return setSound("unavailable");
-        }
-        const line = new SpeechSynthesisUtterance(/^hi/i.test(voice.lang) ? answer.hi : answer.en);
-        line.voice = voice;
-        line.lang = voice.lang;
-        speech.current = line;
-        line.onend = () => {
-            setSound("");
-            speech.current = null;
+        speaker.say(spokenHindi(answer.hi), value => setSound(value === "failed" ? "unavailable" : value), ok => {
+            if (!ok) return endLive();
             if (next && session.current) session.current.resume = setTimeout(() => record(answer), 350);
-        };
-        line.onerror = () => {
-            endLive();
-            setSound("unavailable");
-        };
-        setSound("speaking");
-        synth.speak(line);
+        });
     }
     function respond(text, previous, selected) {
         setHeard(text.replaceAll("[unk]", "…"));
@@ -101,7 +82,7 @@ export function Talk({ onBegin, resolve = voiceAnswer }) {
         setHeard("");
         if (!navigator.mediaDevices?.getUserMedia || !window.AudioContext || !window.WebAssembly)
             return setState("unsupported");
-        window.speechSynthesis?.getVoices();
+        speaker.prepare();
         if (!model.current) {
             setProgress("");
             setState("loading");
@@ -334,8 +315,8 @@ export function Talk({ onBegin, resolve = voiceAnswer }) {
                     {sound === "unavailable" && (
                         <small>
                             {t(
-                                "A local Hindi or English voice is needed for audio.",
-                                "सुनने के लिए डिवाइस पर हिंदी या अंग्रेज़ी आवाज़ चाहिए।",
+                                "Connect once and tap Read aloud for Hindi audio.",
+                                "हिंदी आवाज़ के लिए एक बार इंटरनेट जोड़ें और सुनें दबाएँ।",
                             )}
                         </small>
                     )}

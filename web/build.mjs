@@ -122,7 +122,12 @@ notices.push(
         (await readFile("src/Apache-2.0.txt", "utf8")),
     "uuid\n" + (await readFile("node_modules/uuid/LICENSE.md", "utf8")),
 );
+// Separate, unmodified CLI distribution for on-demand local Hindi speech.
+for (const ext of ["js", "wasm"])
+    await copyFile("node_modules/espeak-ng/dist/espeak-ng." + ext, "build/voice/espeak-ng." + ext);
+await copyFile("src/reply-worker.js", "build/voice/reply-v1.js");
 notices.push(await readFile("src/voice-notices.txt", "utf8"));
+notices.push("eSpeak NG standalone WASM CLI 1.0.2 by Ian Armour and eSpeak NG contributors. GPL-3.0-or-later. Source and build instructions: https://github.com/ianmarmour/espeak-ng.js and https://github.com/espeak-ng/espeak-ng . Worker source: /voice/reply-v1.js\n" + await readFile("node_modules/espeak-ng/LICENSE", "utf8"));
 await writeFile("build/licenses.txt", notices.join("\n"));
 await build({
     entryPoints: ["src/detector.js"],
@@ -142,7 +147,7 @@ for (const outPath of Object.keys(result.metafile.outputs)) {
 }
 const swTemplate = await readFile("src/sw.js", "utf8");
 const voiceHashes = {};
-for (const file of ["recognizer.js", "vosk.js", "capture-worklet.js", "detector.js"]) {
+for (const file of ["reply-v1.js", "espeak-ng.js", "recognizer.js", "vosk.js", "capture-worklet.js", "detector.js"]) {
     const path = "/voice/" + file;
     voiceHashes[path] = createHash("sha256").update(await readFile("build" + path)).digest("hex");
 }

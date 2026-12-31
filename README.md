@@ -16,6 +16,8 @@
 
 Connect once and open the mic in Chrome or Edge. The first setup fetches about 65 MB including the recognizer and detector. The model arrives in 11 verified parts. **Retry Hindi pack** resumes from cached parts after a connection failure. Allow microphone access, then wait for Listening. Basic offline mode uses a simpler pause detector if Silero is unavailable. Keep the room quiet and check the readback before saving.
 
+Replies are spoken in Hindi on both interface languages. Press **Hindi replies** to mute automatic playback or tap a message speaker to replay it. Devices without a working local Hindi system voice fetch about 19 MB of standalone eSpeak NG assets on the first reply. Its synthetic voice may sound robotic. Wait for one complete reply online before testing airplane mode. No reply text is sent to a remote synthesis service.
+
 Storage limits, private browsing or browser cleanup can remove offline assets. Avoid clearing site data as this also erases the local shop. Use the encrypted backup first. To exercise interrupted setup and offline reload in a disposable Chromium profile, build the web app and run `python web/test/voice_pack_browser.py` with Playwright installed.
 
 ## Back up your shop
@@ -24,15 +26,17 @@ Open Settings, generate a recovery key and keep it separately from the file. Re-
 
 The recovery key cannot be reset by email. Local IndexedDB remains readable to anyone using your browser profile. Locking backups clears this tab's key and login. It does not lock the local shop.
 
+For cloud backups open **More → Settings** on mobile, or **Settings** on desktop. Unlock backups with the recovery key. Select **Create backup account** once, enter your Supabase team email and a separate password with at least 12 characters. After confirming by email, return to the original screen, sign in and choose **Back up & verify**. Existing users only need to sign in. The encrypted files and the password serve different purposes. Keep the recovery key separate from both. Backups are optional and signing in does not upload the shop.
+
 ### Supabase pilot setup
 
 1. Use a dedicated Supabase project. Apply [the private storage migration](supabase/migrations/202612300001_private_khata.sql) once. It creates an owner-scoped bucket with Postgres RLS. Review existing policies before enabling it.
-2. Enable email authentication, configure SMTP and use the numeric <code>{{ .Token }}</code> in both confirmation and magic-link templates. Restrict sign-ups to invited pilot accounts and enforce rate limits before launch.
+2. Enable email and password with confirmation. Set the Site URL to the precise production origin. Default SMTP only delivers to the project team. Configure a verified sender, abuse controls and custom SMTP before opening enrollment to other addresses.
 3. Build with <code>MUNIMJI_SUPABASE_URL</code> and <code>MUNIMJI_SUPABASE_KEY</code> set to the project HTTPS URL and **publishable** key. Never put a secret or service-role key in a web build. Without configuration the cloud controls stay off.
 4. Verify with two separate test accounts. Check that the other account cannot list or download the first account's encrypted file. Check offline edits, retry, wrong-key rejection, and a restore on a second device before using real records.
 5. Optional backup runs every five minutes for changed revisions and on reconnect while this tab is unlocked and the access token valid. Re-authenticate after expiry. The pilot sends compressed full snapshots, shows the latest 50 files and has no automated pruning. Monitor usage. This is single-device backup, with no concurrent device sync or automatic restore.
 
-Run <code>npm --prefix web test</code> and build, then run <code>python web/test/backup_browser.py</code>, <code>python web/test/storage_browser.py</code> and <code>python web/test/pwa_browser.py</code>. The storage suite simulates remote retry and verifies the race where a sale changes before upload acknowledgement. Live provider access is a separate test.
+Run <code>npm --prefix web test</code> and build, then run <code>python web/test/backup_browser.py</code>, <code>python web/test/storage_browser.py</code> and <code>python web/test/pwa_browser.py</code>. The storage suite simulates remote retry and verifies the race where a sale changes before upload acknowledgement. Run <code>python web/test/cloud_browser.py</code> against a configured build to exercise simulated signup, authentication, verification and restore, and <code>python web/test/hindi_reply_browser.py</code> for local audio playback. Live provider access is a separate test.
 
 ## Private laptop pilot (legacy reference)
 
@@ -80,7 +84,7 @@ Known questions work offline once the page has loaded. After a successful sugges
 
 The first tap loads the [Vosk Hindi 0.22 model](https://alphacephei.com/vosk/models) and [browser runtime](https://github.com/ccoreilly/vosk-browser). [vad-web](https://github.com/ricky0123/vad) uses Silero VAD to separate speech from pauses. In **Live conversation**, pause after each question. The mic stops before playback and reopens after the local voice finishes. Try “तेल कितना है?” followed by “सरसों”. Use **End live** to stop. Each turn listens for up to 12 seconds and the session lasts up to 90 seconds. Silence, a private answer or missing speech output also ends hands-free mode. **Speak in Hindi** takes one turn. Closing the dialog, changing the typed question or hiding the tab releases the model. There is no background wake word or simultaneous talking over replies.
 
-The model uses a limited Hindi vocabulary. Check the transcript, especially for names. A local Hindi voice is preferred, with local English or text as fallback. Audio stays in memory. Once loaded, recognition works offline while this dialog remains open. Use HTTPS or localhost for microphone access. A fresh load may require a connection.
+The model uses a limited Hindi vocabulary. Check the transcript, especially for names. Local Hindi speech uses an installed voice or the offline engine. Text remains available if playback fails. Audio stays in memory. Once loaded, recognition works offline while this dialog remains open. Use HTTPS or localhost for microphone access. A fresh load may require a connection.
 
 The preview never posts transactions, verifies payments or opens the Android database. Refreshing resets the preview controls. All fonts, icons and illustrations ship with the build. The application does not need an API key or runtime server.
 

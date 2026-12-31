@@ -128,6 +128,8 @@ test("buildShopGrammar dynamically includes real shop customer and product alias
     const list = JSON.parse(json);
     assert.ok(list.includes("मुकेश के नाम पांच सौ रुपये उधार लिख दो"));
     assert.ok(list.includes("मुकेश ने बीस रुपये दे दिए"));
+    assert.ok(list.includes("बेसन कितना है"));
+    assert.ok(list.includes("मुकेश कितना बाकी है"));
     assert.ok(list.includes("बेसन कितना बचा है"));
     assert.ok(list.includes("शर्मा"));
     assert.ok(list.includes("[unk]"));

@@ -13,22 +13,24 @@ export function Backup({ hi, active, state, refresh }) {
         [message, setMessage] = useState(""),
         [busy, setBusy] = useState(false);
     const [email, setEmail] = useState(""),
-        [code, setCode] = useState(""),
-        [sent, setSent] = useState(false);
+        [password, setPassword] = useState(""),
+        [creating, setCreating] = useState(false);
     const [session, setSession] = useState(null),
         [files, setFiles] = useState([]),
         [auto, setAuto] = useState(false);
     const [status, setStatus] = useState(null);
     const lock = useRef(false);
     function reset() {
+        if (session) cloud.logout(session).catch(() => {});
+        setEmail("");
         setSecret("");
         setEntry("");
         setKey(null);
         setAuto(false);
         setSession(null);
         setFiles([]);
-        setSent(false);
-        setCode("");
+        setCreating(false);
+        setPassword("");
         setReview(null);
         setMessage("");
     }
@@ -40,6 +42,18 @@ export function Backup({ hi, active, state, refresh }) {
         try {
             await task();
         } catch (e) {
+            const authErrors = {
+                LOGIN_FAILED: t("Check your email and password or confirm your email first.", "ईमेल और पासवर्ड जाँचें। पहले ईमेल की पुष्टि करें।"),
+                SIGNUP_FAILED: t("Could not sign up. Use a project team email and a strong password.", "टीम का ईमेल और मज़बूत पासवर्ड इस्तेमाल करें।"),
+                CONFIRM_EMAIL: t("Confirm the link in your email before signing in.", "पहले ईमेल में भेजे लिंक से पुष्टि करें।"),
+                RATE_LIMIT: t("Too many attempts. Wait before trying again.", "थोड़ी देर बाद फिर कोशिश करें।"),
+            };
+            if (authErrors[e.message]) return setMessage(authErrors[e.message]);
+            if (e.message === "CLOUD_401") {
+                setAuto(false);
+                setSession(null);
+                setFiles([]);
+            }
             setMessage(
                 e.message === "SHOP_CHANGED"
                     ? t("Shop changed. Review again.", "खाता बदल गया। फिर जाँचें।")
@@ -57,6 +71,36 @@ export function Backup({ hi, active, state, refresh }) {
             lock.current = false;
         }
     }
+    async function authenticate(event) {
+        event.preventDefault();
+        if (!navigator.onLine) return setMessage(t("Connect to sign in.", "लॉग इन के लिए इंटरनेट जोड़ें।"));
+        if (/^[A-Za-z0-9_-]{43}$/.test(password)) {
+            setPassword("");
+            return setMessage(t("Choose a password different from your recovery key.", "रिकवरी कुंजी से अलग पासवर्ड रखें।"));
+        }
+        await run(async () => {
+            setPassword("");
+            if (creating) {
+                await cloud.signup(email.trim(),password);
+                setCreating(false);
+                setMessage(t("Check your inbox. Confirm the email link, then sign in here.", "ईमेल में आया लिंक खोलें। पुष्टि के बाद यहाँ लॉग इन करें।"));
+                return;
+            }
+            const user = await cloud.login(email.trim(),password);
+            setSession(user);
+            setFiles(await cloud.list(user));
+        });
+    }
+    useEffect(() => {
+        if (!session) return;
+        const timer = setTimeout(() => {
+            setAuto(false);
+            setSession(null);
+            setFiles([]);
+            setMessage(t("Session expired. Sign in again.", "दोबारा लॉग इन करें।"));
+        }, (session.expires_in || 3600) * 1000);
+        return () => clearTimeout(timer);
+    }, [session]);
     async function sync() {
         if (!navigator.onLine) {
             setMessage(t("Offline · pending backup", "ऑफ़लाइन · बैकअप बाकी"));
@@ -88,7 +132,7 @@ export function Backup({ hi, active, state, refresh }) {
             setEntry("");
             setSecret("");
             setReview(null);
-            setCode("");
+            setPassword("");
         }
     }, [active]);
     async function inspect(file, legacy = false) {
@@ -213,46 +257,27 @@ export function Backup({ hi, active, state, refresh }) {
                         {t("Unlock to connect your account.", "कनेक्ट करने के लिए पहले कुंजी डालें।")}
                     </small>
                 ) : !session ? (
-                    <>
-                        <input
-                            type="email"
-                            aria-label="Email"
-                            placeholder="Email"
-                            value={email}
-                            onChange={(e) => {
-                                setEmail(e.target.value);
-                                setSent(false);
-                            }}
-                        />
-                        {sent && (
-                            <input
-                                inputMode="numeric"
-                                autoComplete="one-time-code"
-                                aria-label="OTP"
-                                placeholder={t("Email code", "ईमेल कोड")}
-                                value={code}
-                                onChange={(e) => setCode(e.target.value)}
-                            />
-                        )}
-                        <button
-                            className="secondary"
-                            onClick={() =>
-                                run(async () => {
-                                    if (!sent) {
-                                        await cloud.send(email.trim());
-                                        setSent(true);
-                                        return;
-                                    }
-                                    const user = await cloud.login(email.trim(), code.trim());
-                                    setCode("");
-                                    setSession(user);
-                                    setFiles(await cloud.list(user));
-                                })
-                            }
-                        >
-                            {sent ? t("Verify code", "कोड जाँचें") : t("Send email code", "ईमेल कोड भेजें")}
+                    <form className="backup-login" onSubmit={authenticate}>
+                        <small>{t("Pilot access · New accounts need a Supabase project team email. Keep your password separate from the recovery key.", "पायलट में नया खाता बनाने के लिए प्रोजेक्ट टीम का ईमेल चाहिए। पासवर्ड और रिकवरी कुंजी अलग रखें।")}</small>
+                        <label>{t("Email","ईमेल")}
+                            <input type="email" required autoComplete="username" value={email}
+                                onChange={e => setEmail(e.target.value)} />
+                        </label>
+                        <label>{t("Password","पासवर्ड")}
+                            <input type="password" required minLength={creating ? 12 : 1}
+                                autoComplete={creating ? "new-password" : "current-password"}
+                                placeholder={creating ? t("12 or more characters","कम से कम 12 अक्षर") : ""}
+                                value={password} onChange={e => setPassword(e.target.value)} />
+                        </label>
+                        <button className="primary" type="submit">
+                            {creating ? t("Send confirmation link","पुष्टि लिंक भेजें") : t("Sign in","लॉग इन करें")}
                         </button>
-                    </>
+                        <button className="secondary" type="button" onClick={() => {
+                            setPassword(""); setCreating(!creating); setMessage("");
+                        }}>
+                            {creating ? t("Back to sign in","लॉग इन पर वापस जाएँ") : t("Create backup account","बैकअप खाता बनाएँ")}
+                        </button>
+                    </form>
                 ) : (
                     <>
                         <span>{session.user.email}</span>

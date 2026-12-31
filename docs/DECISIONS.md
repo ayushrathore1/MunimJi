@@ -69,3 +69,9 @@
 **Choice** · Verify content-addressed 4 MiB model parts before caching in a dedicated worker. Check voice scripts on reuse. Show progress, retry and stop. Use a bounded local energy detector if Silero fails.
 **Alternatives** · A monolithic archive lost interrupted progress. Sending audio to an online service requires separate consent. No ledger or schema changes.
 **Revisit** · Measure low-end Windows and phone memory, speech accuracy in noise, and storage eviction. Recheck the worker hook when upgrading vosk-browser.
+
+# 013 · Local Hindi replies and verified email login
+**Date** · 2026-12-31
+**Choice** · Speak the Hindi reply independently from screen language. Prefer native local Hindi, then a separate on-demand eSpeak NG CLI worker with in-memory playback. Backups use confirmed email and password, in-memory access tokens, a separate local recovery key and opt-in upload.
+**Alternatives** · Remote synthesis would disclose ledger text. The default Supabase email template uses a confirmation link, so a numeric OTP flow would need custom SMTP. The pilot is limited to team email addresses.
+**Revisit** · Test on physical Windows and Android devices in shop noise. Measure memory and compare voice quality against neural engines. Before wider enrollment configure SMTP, test real email and two-account isolation, and budget for file retention.

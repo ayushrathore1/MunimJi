@@ -399,3 +399,9 @@
 }
 .va-pack:not(:empty) { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:8px; padding:4px 12px; font-size:14px; }
 .va-error button { margin:4px 8px; }
+.voiceReplyBar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; padding:7px 16px; border-bottom:1px solid #dbe9e3; color:#306452; }
+.voiceReplyBar small { font-size:12px; }
+.voiceReplyBar button[aria-pressed="true"] { color:#075942; background:#e4f6ef; }
+.vault .backup-login, .vault .backup-login label { display:grid; grid-template-columns:minmax(0, 1fr); gap:8px; min-width:0; }
+.vault .backup-login input { min-width:0; width:100%; box-sizing:border-box; }
+.auth-return { display:block; width:100%; border:0; padding:12px; background:#075942; color:white; font:inherit; cursor:pointer; }

@@ -124,6 +124,7 @@ export function buildShopGrammar(state = {}) {
             phrases.add(`${firstHindi} ने सौ रुपये दे दिए`);
             phrases.add(`${firstHindi} ने दो सौ रुपये दे दिए`);
             phrases.add(`${firstHindi} का कितना बाकी है`);
+            phrases.add(`${firstHindi} कितना बाकी है`);
             phrases.add(`अब ${firstHindi} का कितना बाकी है`);
             phrases.add(`${firstHindi} का उधार कितना है`);
         }
@@ -140,6 +141,7 @@ export function buildShopGrammar(state = {}) {
             .map((s) => s.trim())
             .find((s) => /^[\u0900-\u097f]+$/u.test(s));
         if (firstHindi) {
+            phrases.add(`${firstHindi} कितना है`);
             phrases.add(`${firstHindi} कितना बचा है`);
             phrases.add(`${firstHindi} कितनी बची है`);
         }

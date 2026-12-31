@@ -1,11 +1,6 @@
 import { ask } from "./ask.js";
 
-export function localVoice(voices) {
-    const local = voices.filter((v) => v.localService === true);
-    return (
-        local.find((v) => /^hi([-_]|$)/i.test(v.lang)) || local.find((v) => /^en([-_]|$)/i.test(v.lang))
-    );
-}
+export { hindiVoice as localVoice } from "./hindiReply.js";
 
 export function voiceAnswer(transcript) {
     const text = transcript

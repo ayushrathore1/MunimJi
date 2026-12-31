@@ -76,3 +76,33 @@ test("a short acknowledgement cannot post", () => {
     for (const word of ["haan", "हाँ", "ok", "yes", "likh do"])
         assert.notEqual(parseHinglish(word).intent, "CONFIRM");
 });
+
+test("email/password login only keeps a short-lived access token and clears via local logout", async t => {
+    const client = cloudClient("https://test.supabase.co", "sb_publishable_test");
+    const email = "shop@example.invalid", password = "test-only-passphrase";
+    const urls = [];
+    t.mock.method(globalThis, "fetch", async (url, options) => {
+        const path = new URL(url).pathname;
+        urls.push(path);
+        assert.equal(options.cache, "no-store");
+        if (path.endsWith("logout")) {
+            assert.equal(options.headers.Authorization, "Bearer sample");
+            return new Response(null, {status:204});
+        }
+        assert.deepEqual(JSON.parse(options.body),{email,password});
+        return Response.json({user:{id:"owner",email},access_token:"sample",refresh_token:"discard",expires_in:3600});
+    });
+    await client.signup(email,password);
+    const session = await client.login(email,password);
+    assert.equal(session.refresh_token, undefined);
+    await client.logout(session);
+    assert.deepEqual(urls,["/auth/v1/signup","/auth/v1/token","/auth/v1/logout"]);
+});
+test("unconfirmed email and rate limiting stop cloud sign-in", async t => {
+    const client = cloudClient("https://test.supabase.co","sb_publishable_test");
+    let status = 400;
+    t.mock.method(globalThis,"fetch",async()=> Response.json({code:"email_not_confirmed"},{status}));
+    await assert.rejects(client.login("x@example.invalid","test-only"),/CONFIRM_EMAIL/);
+    status = 429;
+    await assert.rejects(client.signup("x@example.invalid","test-only"),/RATE_LIMIT/);
+});
