@@ -37,3 +37,21 @@ test("Launcher.java synchronizes vault access and accepts JSON charset", () => {
     assert.match(launcher, /synchronized\s+void\s+expire\s*\(/, "expire() must be synchronized");
     assert.match(launcher, /startsWith\("application\/json"\)/, "Content-Type check should accept charset=utf-8");
 });
+
+test("offline fallback ends a spoken turn once and drops silence and cancellations", async () => {
+    const { energyTurn } = await import("../src/mic.js");
+    const quiet = new Float32Array(512);
+    const speech = new Float32Array(512).fill(.03);
+    const events = [];
+    for (const mode of ["silent", "cancelled", "spoken"]) {
+        const turn = energyTurn();
+        for (let i = 0; i < 6; ++i)
+            await turn.push(mode === "silent" ? quiet : speech, e => events.push(e));
+        if (mode === "cancelled") turn.cancel();
+        for (let i = 0; i < 32; ++i)
+            await turn.push(quiet, e => events.push(e));
+        await turn.finish(e => events.push(e));
+    }
+    assert.equal(events.length, 1);
+    assert.equal(events[0].audio.length, 32 * 512);
+});

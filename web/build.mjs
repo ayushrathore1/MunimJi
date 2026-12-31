@@ -80,10 +80,10 @@ if (source === memory) throw Error("Review Vosk worker storage");
 // permission on the private server. The page retains its stricter policy.
 const factory = "createBase64WorkerFactory('" + encoded + "', null, false)";
 if (!browser.includes(factory)) throw Error("Review Vosk worker format");
-await writeFile("build/voice/recognizer.js", memory);
+
 await writeFile(
     "build/voice/vosk.js",
-    browser.replace(factory, 'function(options){return new Worker("./voice/recognizer.js",options)}'),
+    browser.replace(factory, 'function(options){return new Worker("./voice/recognizer.js?rev=2",options)}'),
 );
 const out = tar.pack();
 const compressed = pipeline(
@@ -98,6 +98,25 @@ for (const [path, data] of Object.entries(unzipSync(archive))) {
 }
 out.finalize();
 await compressed;
+// Stream the same tar to Vosk in resumable, independently verified 4 MiB parts.
+const path = "build/voice/" + model + ".tar.gz";
+const packed = await readFile(path);
+const parts = [];
+const step = 4 * 1024 * 1024;
+for (let i = 0; i < packed.length; i += step) {
+    const bytes = packed.subarray(i, i + step);
+    const hash = createHash("sha256").update(bytes).digest("hex");
+    const file = "hi-" + hash.slice(0, 20) + ".bin";
+    parts.push({file, size: bytes.length, hash});
+    await writeFile("build/voice/" + file, bytes);
+}
+await rm(path);
+const loader = await readFile("src/pack-worker.js", "utf8");
+const hook = "let response=yield fetch(url)";
+if (memory.split(hook).length !== 2) throw Error("Review Vosk download hook");
+await writeFile("build/voice/recognizer.js",
+    loader.replace("__PARTS__", JSON.stringify(parts)) + "\n" +
+    memory.replace(hook, "let response=yield munimArchive()"));
 notices.push(
     "Vosk Browser by Ciaran O'Reilly (modified to use a standalone worker and memory storage) and Vosk Hindi 0.22 by Alpha Cephei (repacked from ZIP)\n" +
         (await readFile("src/Apache-2.0.txt", "utf8")),
@@ -122,4 +141,12 @@ for (const outPath of Object.keys(result.metafile.outputs)) {
     if (outPath.endsWith(".woff2")) shellAssets.push(`./${outPath.slice(6)}`);
 }
 const swTemplate = await readFile("src/sw.js", "utf8");
-await writeFile("build/sw.js", swTemplate.replace("__SHELL_ASSETS__", JSON.stringify(shellAssets)));
+const voiceHashes = {};
+for (const file of ["recognizer.js", "vosk.js", "capture-worklet.js", "detector.js"]) {
+    const path = "/voice/" + file;
+    voiceHashes[path] = createHash("sha256").update(await readFile("build" + path)).digest("hex");
+}
+await writeFile("build/sw.js", swTemplate
+    .replace("__SHELL_ASSETS__", JSON.stringify(shellAssets))
+    .replace("__VOICE_HASHES__", JSON.stringify(voiceHashes))
+    .replace("__REV__", asset(".js")));

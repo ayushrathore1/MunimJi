@@ -152,8 +152,8 @@ function loadRuntime() {
     if (!runtime)
         runtime = new Promise((resolve, reject) => {
             const script = document.createElement("script");
-            script.src = "./voice/vosk.js";
-            script.onload = () => resolve(window.Vosk);
+            script.src = "./voice/vosk.js?rev=2";
+            script.onload = () => window.Vosk?.Model ? resolve(window.Vosk) : script.onerror();
             script.onerror = () => {
                 runtime = null;
                 script.remove();
@@ -164,27 +164,106 @@ function loadRuntime() {
     return runtime;
 }
 
-export async function loadHindi(signal) {
-    const [Vosk, { detector }] = await Promise.all([
-        loadRuntime(),
-        import(new URL("./voice/detector.js", location.href).href),
-    ]);
-    const newTurn = await detector(signal);
+// Local fallback when the optional ONNX detector cannot initialize. Keep at
+// most one 12-second turn of PCM in memory. Nothing is saved or transmitted.
+export function energyTurn() {
+    let frames = [], active = 0, quiet = 0, closed = false;
+    function finish(event) {
+        if (closed) return;
+        closed = true;
+        if (active >= 5) {
+            const audio = new Float32Array(frames.length * 512);
+            frames.forEach((frame,i) => audio.set(frame, i * 512));
+            event({audio});
+        }
+        frames = [];
+    }
+    return {
+        async push(frame,event) {
+            if (closed) return;
+            frames.push(frame);
+            let energy = 0;
+            for (const x of frame) energy += x*x;
+            if (energy > frame.length * 0.012**2) {
+                active++;
+                quiet = 0;
+            } else quiet++;
+            if ((active >= 5 && quiet >= 26) || frames.length >= 375) finish(event);
+        },
+        async finish(event) { finish(event); },
+        cancel() { closed = true; frames = []; },
+    };
+}
+
+async function loadDetector(signal) {
+    const {detector} = await import(new URL("./voice/detector.js?rev=2", location.href).href);
+    return detector(signal);
+}
+
+export async function loadHindi(signal, onProgress = () => {}) {
+    if (!window.isSecureContext || !window.Worker || !window.WebAssembly || !window.crypto?.subtle ||
+        !window.AudioContext || !navigator.mediaDevices?.getUserMedia) throw Error("UNSUPPORTED");
     signal.throwIfAborted();
-    return new Promise((resolve, reject) => {
-        const model = new Vosk.Model(
-            new URL("./voice/vosk-model-small-hi-0.22.tar.gz", location.href).href,
-            -1,
-        );
-        const fail = () => {
-            model.worker.terminate();
-            reject(Error("Voice pack unavailable"));
-        };
-        signal.addEventListener("abort", fail, { once: true });
-        model.worker.onerror = fail;
-        model.on("error", fail);
-        model.on("load", (m) => (m.result ? resolve({ model, newTurn }) : fail()));
-    });
+    let timer, model, temporary = false;
+    const vad = new AbortController();
+    const release = () => {
+        vad.abort();
+        model?.worker.terminate();
+    };
+    signal.addEventListener("abort", release, {once:true});
+    try {
+        // Cache capture even when mic permission is deferred until a later offline visit.
+        fetch("./voice/capture-worklet.js", {signal}).catch(() => {});
+        const Vosk = await Promise.race([
+            loadRuntime(),
+            new Promise((_, reject) => {
+                timer = setTimeout(() => { runtime = null; reject(Error("TIMEOUT")); }, 45000);
+            }),
+        ]);
+        clearTimeout(timer);
+        signal.throwIfAborted();
+        // The model name is only a virtual filesystem key. The standalone
+        // worker supplies the verified archive stream.
+        model = new Vosk.Model(new URL("./voice/vosk-model-small-hi-0.22.tar.gz", location.href).href, -1);
+        await new Promise((resolve, reject) => {
+            const fail = () => reject(Error("ENGINE"));
+            const watch = () => {
+                clearTimeout(timer);
+                timer = setTimeout(() => reject(Error("TIMEOUT")), 150000);
+            };
+            watch();
+            signal.addEventListener("abort", fail, {once:true});
+            model.worker.onerror = fail;
+            model.on("error", fail);
+            model.on("packfailure", m => reject(Error("PART " + m.part)));
+            model.on("packvolatile", () => { temporary = true; });
+            model.on("packprogress", ({loaded,total}) => {
+                watch();
+                onProgress(loaded,total);
+            });
+            model.on("load", m => m.result ? resolve() : fail());
+        });
+        clearTimeout(timer);
+        signal.throwIfAborted();
+        let newTurn;
+        try {
+            newTurn = await Promise.race([
+                loadDetector(vad.signal),
+                new Promise((_,reject) => {timer = setTimeout(() => reject(Error("VAD")), 25000);}),
+            ]);
+        } catch {
+            vad.abort();
+            newTurn = energyTurn;
+        }
+        signal.throwIfAborted();
+        return { model, newTurn, temporary, basic: newTurn === energyTurn };
+    } catch (error) {
+        signal.removeEventListener("abort",release);
+        release();
+        throw error;
+    } finally {
+        clearTimeout(timer);
+    }
 }
 
 // One turn owns one stream. Cancel also covers a permission prompt resolved after closing.
@@ -273,9 +352,11 @@ export function listen({ model, newTurn }, { answer, error, started, level, cust
             if (stopped) return disconnect();
             source = ctx.createMediaStreamSource(stream);
             // Feed mono PCM straight to the worker. Leave the output silent.
-            if (ctx.audioWorklet) {
-                await ctx.audioWorklet.addModule(new URL("./voice/capture-worklet.js", location.href).href);
-                if (stopped) return disconnect();
+            const worklet = ctx.audioWorklet && await ctx.audioWorklet
+                .addModule(new URL("./voice/capture-worklet.js", location.href).href)
+                .then(() => true, () => false);
+            if (stopped) return disconnect();
+            if (worklet) {
                 node = new AudioWorkletNode(ctx, "munim-capture", {
                     numberOfInputs: 1,
                     numberOfOutputs: 1,

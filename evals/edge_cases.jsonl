@@ -96,3 +96,9 @@
 {"suite":"backup","id":"wrong-recovery-key","area":"urban","expected":"REJECT"}
 {"suite":"backup","id":"inconsistent-sale","area":"urban","expected":"REJECT"}
 {"suite":"nlu","id":"spoken-balance-without-ka","area":"rural","text":"रमेश कितना बाकी है","intent":"CHECK_BALANCE","customer":"रमेश"}
+{"suite":"voice-pack","area":"rural","id":"offline-first-use","expected":"RECONNECT"}
+{"suite":"voice-pack","area":"rural","id":"interrupted-part","expected":"RETRY_PART"}
+{"suite":"voice-pack","area":"rural","id":"airplane-after-denial","expected":"LISTEN"}
+{"suite":"voice-pack","area":"urban","id":"damaged-200","expected":"REPAIR_PART"}
+{"suite":"voice-pack","area":"urban","id":"cancel-before-permission","expected":"NO_MIC"}
+{"suite":"voice-pack","area":"urban","id":"detector-unavailable","expected":"LOCAL_FALLBACK"}

@@ -12,6 +12,12 @@
 - **Browser pilot** · Use a trusted browser profile. Reversal confirmation asks for approval without authenticating the operator. Anyone with access to that profile can view and edit entries. Keep private backups before clearing site data.
 - **Legacy desktop pilot:** Kept under [desktop/](desktop/) as a reference only until Android/sync phases complete.
 
+## Hindi voice on Windows and phones
+
+Connect once and open the mic in Chrome or Edge. The first setup fetches about 65 MB including the recognizer and detector. The model arrives in 11 verified parts. **Retry Hindi pack** resumes from cached parts after a connection failure. Allow microphone access, then wait for Listening. Basic offline mode uses a simpler pause detector if Silero is unavailable. Keep the room quiet and check the readback before saving.
+
+Storage limits, private browsing or browser cleanup can remove offline assets. Avoid clearing site data as this also erases the local shop. Use the encrypted backup first. To exercise interrupted setup and offline reload in a disposable Chromium profile, build the web app and run `python web/test/voice_pack_browser.py` with Playwright installed.
+
 ## Back up your shop
 
 Open Settings, generate a recovery key and keep it separately from the file. Re-enter it to unlock backup actions, then choose **Save encrypted file**. Verify a test restore on a separate browser profile. Choose **Restore a backup** on the welcome screen or use Settings. A replacement clears the previous shop only in the final database transaction, after confirmation. Save an independent copy first. Legacy JSON can be imported, but its provenance cannot be verified.

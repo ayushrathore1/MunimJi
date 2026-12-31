@@ -397,3 +397,5 @@
     color: #6b7a74;
     text-align: center;
 }
+.va-pack:not(:empty) { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:8px; padding:4px 12px; font-size:14px; }
+.va-error button { margin:4px 8px; }

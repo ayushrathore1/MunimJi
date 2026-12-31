@@ -69,6 +69,7 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
     const [energy, setEnergy] = useState([0.18, 0.3, 0.22, 0.36, 0.2, 0.28, 0.16]);
     const [engineMode, setEngineMode] = useState("offline"); // "offline" (default Vosk+Silero) | "online" (opt-in Web Speech)
     const [onlineConsent, setOnlineConsent] = useState(false);
+    const [packProgress, setPackProgress] = useState("");
     const [voskStatus, setVoskStatus] = useState("idle"); // idle | loading | ready | error
     const [liveMode, setLiveMode] = useState(false);
     const recRef = useRef(null);
@@ -147,25 +148,35 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
     async function ensureOfflineModel() {
         if (voskModelRef.current) return voskModelRef.current;
         setVoskStatus("loading");
+        setPackProgress("");
         setMicError("");
         const ctrl = new AbortController();
         voskAbortRef.current = ctrl;
         try {
-            const loaded = await loadHindi(ctrl.signal);
+            const loaded = await loadHindi(ctrl.signal, (done,total) => {
+                if (!ctrl.signal.aborted) setPackProgress(done + "/" + total);
+            });
             if (!ctrl.signal.aborted) {
                 voskModelRef.current = loaded;
                 setVoskStatus("ready");
                 return loaded;
             }
-        } catch {
+        } catch (err) {
             if (!ctrl.signal.aborted) {
+                ctrl.abort();
                 setVoskStatus("error");
-                setMicError(
-                    t(
-                        "Offline Hindi voice pack could not load. Check connection once to cache it, or type below.",
-                        "ऑफ़लाइन हिंदी वॉइस पैक लोड नहीं हुआ। एक बार इंटरनेट से कैश करें या नीचे लिखें।",
-                    ),
-                );
+                const part = err.message.match(/^PART (\d+)$/)?.[1];
+                setMicError(err.message === "UNSUPPORTED"
+                    ? t("Open the HTTPS site in an updated Chrome or Edge with microphone access.", "अपडेट किए गए Chrome या Edge में HTTPS लिंक खोलें और माइक की अनुमति दें।")
+                    : !navigator.onLine
+                    ? t("Hindi pack incomplete. Reconnect and retry to resume.", "हिंदी पैक अधूरा है। इंटरनेट जोड़कर फिर कोशिश करें।")
+                    : part
+                    ? t(`Part ${part} failed verification or download. Retry to resume.`, `भाग ${part} डाउनलोड या जाँच में विफल रहा। फिर कोशिश करें।`)
+                    : err.message === "TIMEOUT"
+                    ? t("Voice setup timed out. Retry on a stable connection.", "वॉइस सेटअप में देर हुई। अच्छे इंटरनेट पर फिर कोशिश करें।")
+                    : err.message === "ENGINE"
+                    ? t("Hindi recognizer could not start. Close other tabs and retry.", "हिंदी पहचान शुरू नहीं हुई। दूसरे टैब बंद करके फिर कोशिश करें।")
+                    : t("Voice script unavailable. Reconnect and retry.", "वॉइस फ़ाइल नहीं मिली। इंटरनेट जोड़कर फिर कोशिश करें।"));
             }
         }
         return null;
@@ -898,7 +909,7 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
                                         startListening(true);
                                     }
                                 }}
-                                title={t("Hands-free continuous Hindi conversation", "लगातार हिंदी बातचीत")}
+                                disabled={voskStatus === "loading"} title={t("Hands-free continuous Hindi conversation", "लगातार हिंदी बातचीत")}
                             >
                                 <Radio size={13} /> {liveMode ? t("End live", "रोकें") : t("Live", "लाइव")}
                             </button>
@@ -1058,7 +1069,17 @@ export function VoiceAssistant({ state, hi, onClose, onSaved, initialPrompt = ""
                     </div>
                 )}
 
-                {micError && <p className="va-error">{micError}</p>}
+                {voskStatus === "loading" && <div className="va-pack" role="status">
+                    {t("Preparing Hindi", "हिंदी पैक")} {packProgress}
+                    <button className="pwa-pill-btn" type="button" onClick={stopMic}>{t("Stop setup", "सेटअप रोकें")}</button>
+                </div>}
+                {engineMode === "offline" && voskStatus === "ready" && <div className="va-pack">
+                    {voskModelRef.current?.temporary && t("Storage full or blocked. Pack may need downloading again.", "स्टोरेज खाली करें। पैक फिर डाउनलोड करना पड़ सकता है।")}
+                    {voskModelRef.current?.basic && t("Basic offline mode · Pause after speaking", "ऑफ़लाइन मोड · बोलने के बाद रुकें")}
+                </div>}
+                {micError && <div role="alert" className="va-error">{micError}
+                    {voskStatus === "error" && engineMode === "offline" && <button type="button" className="pwa-pill-btn" onClick={() => startListening(false)}>{t("Retry Hindi pack", "पैक फिर लोड करें")}</button>}
+                </div>}
 
                 {!draft && !choices.length && messages.length===1 && <div className="va-chips">
                     {suggestions.map((s) => (

@@ -8,6 +8,7 @@ export function Talk({ onBegin, resolve = voiceAnswer }) {
     const { t, hi } = useShop();
     const local = resolve !== voiceAnswer;
     const [state, setState] = useState("idle");
+    const [progress, setProgress] = useState("");
     const [heard, setHeard] = useState("");
     const [reply, setReply] = useState(null);
     const [sound, setSound] = useState("");
@@ -102,6 +103,7 @@ export function Talk({ onBegin, resolve = voiceAnswer }) {
             return setState("unsupported");
         window.speechSynthesis?.getVoices();
         if (!model.current) {
+            setProgress("");
             setState("loading");
             const control = new AbortController();
             pack.current = control;
@@ -111,7 +113,7 @@ export function Talk({ onBegin, resolve = voiceAnswer }) {
             }, 150000);
             control.signal.addEventListener("abort", () => clearTimeout(timeout), { once: true });
             try {
-                const ready = await loadHindi(control.signal);
+                const ready = await loadHindi(control.signal, (done, total) => setProgress(done + "/" + total));
                 if (!control.signal.aborted) {
                     model.current = ready;
                     setState("ready");
@@ -165,7 +167,7 @@ export function Talk({ onBegin, resolve = voiceAnswer }) {
         loading: t(
             "Preparing Hindi recognition on this device…",
             "इस डिवाइस पर हिंदी की तैयारी हो रही है…",
-        ),
+        ) + " " + progress,
         ready: local
             ? t("Ask about an item saved in your shop.", "अपनी दुकान के किसी सामान के बारे में पूछें।")
             : t(
@@ -192,8 +194,8 @@ export function Talk({ onBegin, resolve = voiceAnswer }) {
         loadError: local
             ? t("Check the extracted voice files or type below.", "वॉइस फ़ाइल जाँचें या नीचे लिखें।")
             : t(
-                  "Voice pack unavailable. Reconnect or type below.",
-                  "वॉइस पैक नहीं मिला। इंटरनेट जाँचें या नीचे लिखें।",
+                  "Reconnect and tap Enable Hindi voice to resume.",
+                  "इंटरनेट जोड़ें और हिंदी आवाज़ फिर चालू करें।",
               ),
     };
     return (

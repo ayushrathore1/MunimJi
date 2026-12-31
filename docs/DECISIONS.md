@@ -63,3 +63,9 @@
 **Choice** · Keep IndexedDB authoritative. Add a coalescing revision in the same transaction, authenticated compressed AES-GCM snapshots, local file recovery and optional Supabase private storage with per-owner RLS. Verify downloaded bytes by decrypting and comparing ledger payloads. Ask for explicit save words or a tap and keep UPI claims pending.
 **Alternatives** · A second writable ledger risks divergence. Agora offers limited trial minutes followed by usage pricing, so offline Vosk with Silero stays the default. Responsive navigation uses the existing Lucide icons and original shop illustration with patterns from Android adaptive navigation and shadcn/ui.
 **Revisit** · Gate a broad rollout on live two-account isolation, quotas, retention, incremental uploads, entitlement checks, owner authentication and noisy-shop testing on physical devices. Re-measure RAM, latency, power and recognition before selecting any online model.
+
+# 012 · Offline Hindi voice recovery
+**Date** · 2026-12-31
+**Choice** · Verify content-addressed 4 MiB model parts before caching in a dedicated worker. Check voice scripts on reuse. Show progress, retry and stop. Use a bounded local energy detector if Silero fails.
+**Alternatives** · A monolithic archive lost interrupted progress. Sending audio to an online service requires separate consent. No ledger or schema changes.
+**Revisit** · Measure low-end Windows and phone memory, speech accuracy in noise, and storage eviction. Recheck the worker hook when upgrading vosk-browser.
