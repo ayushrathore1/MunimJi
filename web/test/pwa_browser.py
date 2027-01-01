@@ -184,8 +184,35 @@ with sync_playwright() as pw:
     expect(page.locator(".metrics")).to_contain_text("₹750")
     expect(page.locator(".pwa-badge")).to_contain_text("Offline")
 
+    # 12. Open pending UPI offline. Only the UPI portion belongs in this list.
+    page.locator(".pwa-fab").click()
+    for phrase in ["Shyam ko 2 kg aata diya 50 cash 30 UPI mila", "Ramesh Kumar ne 100 rupaye PhonePe se de diye"]:
+        say(phrase)
+        expect(dialog.locator(".va-draft")).to_be_visible()
+        say("Haan, save kar do")
+        expect(dialog).to_contain_text("Saved securely")
+    dialog.get_by_role("button", name="Close").click()
+    page.set_viewport_size({"width": 360, "height": 780})
+    page.get_by_role("button", name="UPI pending: ₹580").click()
+    rows = page.locator("main .transactions .row")
+    expect(rows).to_have_count(3)
+    expect(rows.filter(has_text="Shyam Verma").locator("strong")).to_have_text("₹30")
+    expect(rows.filter(has_text="Ramesh Kumar").locator("strong")).to_have_text("₹100")
+    expect(page.locator("main [role=status]")).to_contain_text("₹580")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    for left in [2, 1, 0]:
+        page.once("dialog", lambda d: d.accept())
+        rows.first.get_by_title("Reverse entry").click()
+        expect(rows).to_have_count(left)
+    expect(page.locator("main")).to_contain_text("No pending UPI payments")
+    page.locator("header .lang").click()
+    expect(page.locator("main")).to_contain_text("कोई यूपीआई लंबित नहीं")
+    page.get_by_role("button", name="सभी", exact=True).click()
+    expect(rows.first).to_be_visible()
+    expect(rows.locator(".chip")).to_have_count(0)
+
     assert not errors, f"Page errors: {errors}"
-    print("PASS: ALL PWA E2E checks (manifest, SW, offline launch, real metrics, ₹0->₹500->₹50->₹30 Devanagari sequence, offline/online consent toggle, search, edit customer, 1/7/30d reports, reversal/audit, mobile 390px, #preview)")
+    print("PASS: ALL PWA E2E checks (manifest, SW, offline launch, real metrics, ₹0->₹500->₹50->₹30 Devanagari sequence, offline/online consent toggle, search, edit customer, 1/7/30d reports, reversal/audit, mobile 390px, #preview, offline pending UPI at 360px)")
     browser.close()
 
 server.shutdown()

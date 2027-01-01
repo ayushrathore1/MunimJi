@@ -113,6 +113,7 @@ export function PwaShop() {
     useEffect(() => {
         setSearch("");
         setShown(40);
+        if (page !== "transactions") setTxFilter("ALL");
         window.scrollTo(0,0);
     },[page]);
 
@@ -150,7 +151,10 @@ export function PwaShop() {
     }
 
     const metrics = computeMetrics(state);
-    const matchingRows = page==="transactions" ? state.transactions.filter(r=>txFilter==="ALL"||r.type===txFilter) : [];
+    const pendingOnly = txFilter === "PENDING_UPI";
+    const matchingRows = page !== "transactions" ? [] : state.transactions.filter(
+        pendingOnly ? isPendingUpi : row => txFilter === "ALL" || row.type === txFilter
+    );
     const lowStockCount = metrics.lowStock.length;
 
     async function toggleLanguage() {
@@ -308,7 +312,13 @@ export function PwaShop() {
                                 <div className="metric panel orange">
                                     <div><span className="tile"><NotebookText /></span>{t("Total udhaar", "कुल ग्राहक बकाया")}</div>
                                     <strong>{formatPaise(metrics.udhaarTotal)}</strong>
-                                    <small>{metrics.pendingUpiTotal > 0 ? `${t("UPI pending", "यूपीआई लंबित")}: ${formatPaise(metrics.pendingUpiTotal)}` : t("0 pending UPI", "कोई यूपीआई लंबित नहीं")}</small>
+                                    {metrics.pendingUpiTotal > 0 ? (
+                                        <button type="button" className="textBtn" style={{ textAlign: "left", overflowWrap: "anywhere" }}
+                                            onClick={() => { setTxFilter("PENDING_UPI"); setPage("transactions"); }}>
+                                            <span>{t("UPI pending", "यूपीआई लंबित")}: {formatPaise(metrics.pendingUpiTotal)}</span>
+                                            <ChevronRight size={15} aria-hidden="true" />
+                                        </button>
+                                    ) : <small>{t("0 pending UPI", "कोई यूपीआई लंबित नहीं")}</small>}
                                 </div>
                                 <div className="metric panel purple">
                                     <div><span className="tile"><Boxes /></span>{t("Low stock", "कम स्टॉक")}</div>
@@ -469,18 +479,26 @@ export function PwaShop() {
                                 <h1>{t("Transactions & Audit Trail", "लेन-देन और ऑडिट")}</h1>
                             </div>
                             <div className="pwa-row-actions" style={{ marginBottom: 12 }}>
-                                {["ALL", "SALE", "PAYMENT", "PURCHASE", "SUPPLIER_PAY", "REVERSAL"].map((f) => (
+                                {["ALL", "PENDING_UPI", "SALE", "PAYMENT", "PURCHASE", "SUPPLIER_PAY", "REVERSAL"].map((f) => (
                                     <button
                                         key={f}
+                                        aria-pressed={txFilter === f}
                                         className={txFilter === f ? "primary" : "pwa-pill-btn"}
                                         style={txFilter === f ? { padding: "6px 12px", fontSize: 12 } : {}}
                                         onClick={() => {setShown(40);setTxFilter(f)}}
                                     >
-                                        {({ALL:t("All","सभी"),SALE:t("Sales","बिक्री"),PAYMENT:t("Repayments","वसूली"),PURCHASE:t("Purchases","खरीद"),SUPPLIER_PAY:t("Supplier payments","भुगतान"),REVERSAL:t("Reversals","रद्द")})[f]}
+                                        {({ALL:t("All","सभी"),PENDING_UPI:t("UPI pending","यूपीआई लंबित"),SALE:t("Sales","बिक्री"),PAYMENT:t("Repayments","वसूली"),PURCHASE:t("Purchases","खरीद"),SUPPLIER_PAY:t("Supplier payments","भुगतान"),REVERSAL:t("Reversals","रद्द")})[f]}
                                     </button>
                                 ))}
                             </div>
+                            {pendingOnly && matchingRows.length > 0 && (
+                                <p role="status">
+                                    <strong>{formatPaise(metrics.pendingUpiTotal)}</strong>
+                                    {" · "}{t("Payments awaiting verification", "भुगतान की पुष्टि बाकी")}: {matchingRows.length}
+                                </p>
+                            )}
                             <TxList
+                                pendingOnly={pendingOnly}
                                 rows={matchingRows.slice(0,shown)}
                                 hi={hi}
                                 onReverse={requestReversal}
@@ -669,8 +687,14 @@ function Onboarding({ hi, setHi, onStart, refresh }) {
     </div>
 }
 
-function TxList({ rows, hi, onReverse }) {
+function isPendingUpi(row) {
+    return !row.reversedBy && row.upiStatus === "PENDING" && row.pendingUpiPaise > 0 &&
+        (row.type === "SALE" || row.type === "PAYMENT");
+}
+
+function TxList({ rows, hi, onReverse, pendingOnly = false }) {
     const t = (en, h) => (hi ? h : en);
+    if (!rows.length && pendingOnly) return <p className="empty">{t("No pending UPI payments.", "कोई यूपीआई लंबित नहीं है।")}</p>;
     if (!rows.length) return <p className="empty">{t("No transactions yet.", "अभी कोई लेन-देन नहीं है।")}</p>;
     return (
         <div className="transactions">
@@ -680,8 +704,8 @@ function TxList({ rows, hi, onReverse }) {
                         {r.partyName}
                         <small>{({SALE:r.note==="Direct udhaar"?t("Udhaar","उधार"):t("Sale","बिक्री"),PAYMENT:t("Repayment","वसूली"),PURCHASE:t("Purchase","खरीद"),REVERSAL:t("Reversal","रद्द"),SUPPLIER_PAY:t("Paid","भुगतान")})[r.type]} · {new Date(r.createdAtMillis).toLocaleString("en-IN")}{r.reversedBy ? " · " + t("Reversed", "रद्द") : ""}</small>
                     </span>
-                    {r.upiStatus === "PENDING" && <span className="chip Credit">{t("UPI pending", "यूपीआई लंबित")}</span>}
-                    <strong>{formatPaise(r.salesPaise || r.billPaise || (r.cashPaise + r.pendingUpiPaise))}</strong>
+                    {!pendingOnly && isPendingUpi(r) && <span className="chip Credit">{t("UPI pending", "यूपीआई लंबित")}</span>}
+                    <strong>{formatPaise(pendingOnly ? r.pendingUpiPaise : r.salesPaise || r.billPaise || (r.cashPaise + r.pendingUpiPaise))}</strong>
                     {!r.reversedBy && ["SALE", "PAYMENT"].includes(r.type) && (
                         <button className="pwa-pill-btn" onClick={() => onReverse(r)} title={t("Reverse entry", "रद्द करें")}>
                             <RotateCcw size={14} />

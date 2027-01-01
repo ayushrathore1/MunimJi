@@ -75,3 +75,9 @@
 **Choice** · Speak the Hindi reply independently from screen language. Prefer native local Hindi, then a separate on-demand eSpeak NG CLI worker with in-memory playback. Backups use confirmed email and password, in-memory access tokens, a separate local recovery key and opt-in upload.
 **Alternatives** · Remote synthesis would disclose ledger text. The default Supabase email template uses a confirmation link, so a numeric OTP flow would need custom SMTP. The pilot is limited to team email addresses.
 **Revisit** · Test on physical Windows and Android devices in shop noise. Measure memory and compare voice quality against neural engines. Before wider enrollment configure SMTP, test real email and two-account isolation, and budget for file retention.
+
+# 014 · Review pending UPI from the dashboard
+**Date** · 2027-01-01
+**Choice** · Filter existing local sales and repayments, excluding reversed entries. Show only the pending paise in this view. Opening the list changes no balances or payment status.
+**Alternatives** · A separate queue would duplicate ledger state. Full bill totals would overstate pending UPI on split sales.
+**Revisit** · Reconcile individual claims when provider confirmation is available. On the two-entry Chromium sample, opening the list took 6–17 ms to the next animation frame. Device RAM impact was not measured.

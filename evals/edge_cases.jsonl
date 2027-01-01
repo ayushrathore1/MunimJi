@@ -108,3 +108,9 @@
 {"suite":"hindi-reply","id":"rupees-paise","area":"rural","expected":"40 रुपये 5 पैसे"}
 {"suite":"hindi-reply","id":"mute-and-interrupt","area":"urban","expected":"STOP"}
 {"suite":"hindi-reply","id":"unconfirmed-email-login","area":"urban","expected":"RETRY"}
+{"suite":"pending-upi","area":"rural","id":"offline-dashboard-tap","expected":"LOCAL_LIST"}
+{"suite":"pending-upi","area":"rural","id":"cash-only","expected":"EXCLUDED"}
+{"suite":"pending-upi","area":"rural","id":"no-claims-hindi","expected":"EMPTY"}
+{"suite":"pending-upi","area":"urban","id":"sale-80-cash-50-upi-30","expected":"₹30"}
+{"suite":"pending-upi","area":"urban","id":"unverified-repayment","expected":"PENDING"}
+{"suite":"pending-upi","area":"urban","id":"reversed-claim","expected":"EXCLUDED"}
